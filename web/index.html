@@ -1,1 +1,105 @@
-<!doctype html><title>stub</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#03070B">
+<title>Jarvis Monitor</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="hud-grid" aria-hidden="true"></div>
+<div class="hud-scan" aria-hidden="true"></div>
+
+<header class="bar">
+  <div class="ident">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 2.4"/>
+      <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="16" cy="16" r="2.6" fill="currentColor"/>
+    </svg>
+    <div>
+      <h1 id="host">This Mac</h1>
+      <p id="chip" class="sub">Connecting to the collector</p>
+    </div>
+  </div>
+  <div class="status">
+    <span id="link" class="link" data-state="connecting"><i></i><span>Connecting</span></span>
+    <time id="clock" class="clock"></time>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="instruments" aria-label="System totals">
+    <article class="inst" id="inst-cpu" style="--c: var(--cpu)">
+      <div class="gauge" data-gauge="cpu"></div>
+      <div class="inst-body">
+        <h2>CPU <span class="h-note" id="cpu-note"></span></h2>
+        <canvas class="graph" data-graph="cpu" aria-label="CPU use over the last five minutes" role="img"></canvas>
+        <dl class="readouts" id="cpu-read"></dl>
+      </div>
+    </article>
+
+    <article class="inst" id="inst-mem" style="--c: var(--mem)">
+      <div class="gauge" data-gauge="mem"></div>
+      <div class="inst-body">
+        <h2>Memory <span class="h-note" id="mem-note"></span></h2>
+        <canvas class="graph" data-graph="mem" aria-label="Memory use and pressure over the last five minutes" role="img"></canvas>
+        <div class="membar" id="membar" aria-hidden="true"></div>
+        <dl class="readouts" id="mem-read"></dl>
+      </div>
+    </article>
+
+    <article class="inst" id="inst-gpu" style="--c: var(--gpu)">
+      <div class="gauge" data-gauge="gpu"></div>
+      <div class="inst-body">
+        <h2>GPU <span class="h-note" id="gpu-note"></span></h2>
+        <canvas class="graph" data-graph="gpu" aria-label="GPU use over the last five minutes" role="img"></canvas>
+        <dl class="readouts" id="gpu-read"></dl>
+      </div>
+    </article>
+
+    <article class="cores" aria-label="Activity per core">
+      <h2>Cores</h2>
+      <div id="clusters" class="clusters"></div>
+    </article>
+  </section>
+
+  <section class="procs" aria-label="What is using the machine">
+    <div class="procs-head">
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" data-view="groups" aria-pressed="true">Grouped</button>
+        <button type="button" data-view="flat" aria-pressed="false">All processes</button>
+      </div>
+      <label class="filter">
+        <span class="sr">Filter</span>
+        <input id="filter" type="search" placeholder="Filter by name, folder or pid" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="table" role="table" aria-label="Processes">
+      <div class="thead" role="row">
+        <span class="th-name" role="columnheader" id="count-label">Name</span>
+        <button type="button" class="th" role="columnheader" data-sort="cpu" title="100% is one full core">CPU</button>
+        <button type="button" class="th" role="columnheader" data-sort="mem" title="Physical footprint, the number Activity Monitor calls Memory">Memory</button>
+        <button type="button" class="th" role="columnheader" data-sort="gpu" title="Share of GPU time">GPU</button>
+      </div>
+      <div id="rows" class="rows" role="rowgroup"></div>
+    </div>
+    <p class="foot" id="foot"></p>
+  </section>
+</main>
+
+<div id="offline" class="offline" hidden>
+  <div>
+    <h2>The collector is not answering</h2>
+    <p>Start it with <code>scripts/start.sh</code> in the jarvis-monitor folder. This page reconnects by itself.</p>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

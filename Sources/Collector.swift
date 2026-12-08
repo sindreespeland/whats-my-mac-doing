@@ -90,7 +90,7 @@ final class Collector {
     }
 
     func start() {
-        queue.async {
+        queue.async { [self] in
             _ = self.cpuSampler.sample()     // baseline for the first delta
             let t = DispatchSource.makeTimerSource(queue: self.queue)
             t.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(20))
