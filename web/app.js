@@ -448,6 +448,15 @@ function sortValue(x, key) {
   return v < 0 ? -1 : v;
 }
 
+// Ties (most things sit at 0% GPU) fall back to the other measures, then the name.
+const TIEBREAK = { cpu: ['mem', 'gpu'], mem: ['cpu', 'gpu'], gpu: ['cpu', 'mem'] };
+function compare(a, b, key, nameKey) {
+  const d = b._sort - a._sort;
+  if (Math.abs(d) > 0.05) return d;
+  for (const k of TIEBREAK[key]) { const e = sortValue(b, k) - sortValue(a, k); if (e) return e; }
+  return a[nameKey].localeCompare(b[nameKey]);
+}
+
 function matches(p, q) {
   return p.name.toLowerCase().includes(q) || p.cmd.toLowerCase().includes(q) || String(p.pid) === q || p.exe.toLowerCase().includes(q);
 }
@@ -524,7 +533,7 @@ function render() {
       });
     }
     for (const g of groups) g._sort = smooth(`g:${g.id}:${key}`, sortValue(g, key));
-    groups.sort((a, b) => b._sort - a._sort || a.title.localeCompare(b.title));
+    groups.sort((a, b) => compare(a, b, key, 'title'));
     for (const g of groups) { maxes.cpu = Math.max(maxes.cpu, g.cpu); maxes.mem = Math.max(maxes.mem, g.mem); maxes.gpu = Math.max(maxes.gpu, g.gpu); }
     // Show the groups that matter; the long tail of idle helpers is one click away.
     const groupLimit = q || state.expanded.has('*all') ? groups.length : 30;
@@ -536,7 +545,7 @@ function render() {
       if (open) {
         const ms = g.members.slice();
         for (const p of ms) p._sort = smooth(`p:${p.pid}:${key}`, sortValue(p, key));
-        ms.sort((a, b) => b._sort - a._sort || a.name.localeCompare(b.name));
+        ms.sort((a, b) => compare(a, b, key, 'name'));
         const limit = state.expanded.has(`${g.id}:all`) ? ms.length : 40;
         for (const p of ms.slice(0, limit)) descs.push({ key: `m:${g.id}:${p.pid}`, type: 'member', p });
         if (ms.length > limit) descs.push({ key: `more:${g.id}`, type: 'more', g, hidden: ms.length - limit });
@@ -547,7 +556,7 @@ function render() {
   } else {
     let procs = q ? model.procs.filter((p) => matches(p, q) || (p.group && p.group.title.toLowerCase().includes(q))) : model.procs;
     for (const p of procs) p._sort = smooth(`p:${p.pid}:${key}`, sortValue(p, key));
-    procs = procs.slice().sort((a, b) => b._sort - a._sort || a.name.localeCompare(b.name));
+    procs = procs.slice().sort((a, b) => compare(a, b, key, 'name'));
     const shown = q ? procs : procs.slice(0, 200);
     for (const p of shown) { maxes.cpu = Math.max(maxes.cpu, p.cpu); maxes.mem = Math.max(maxes.mem, p.mem); maxes.gpu = Math.max(maxes.gpu, p.gpu); }
     for (const p of shown) descs.push({ key: `p:${p.pid}`, type: 'proc', p });

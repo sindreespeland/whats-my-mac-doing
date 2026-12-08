@@ -280,6 +280,8 @@ button.nm { cursor: pointer; }
   .graph { height: 64px; }
   .thead, .row { grid-template-columns: minmax(0, 1fr) 58px 70px 50px; gap: 4px; }
   .row.member { padding-left: 22px; }
+  .nm-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .nm-top { flex-wrap: wrap; row-gap: 2px; }
   .clock { display: none; }
 }
 
