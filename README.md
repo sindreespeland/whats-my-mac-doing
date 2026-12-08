@@ -1,5 +1,114 @@
 # jarvis-monitor
 
-Live system monitor for this Mac: CPU, memory and GPU, with per-process and grouped usage, served as a local web page on http://127.0.0.1:4777.
+A live system monitor for this Mac (Mac mini, Apple M5 Pro): CPU, memory and GPU as gauges and
+five-minute graphs, the activity of every core, and a list of what is using each of them. Processes
+are rolled up by what started them (a Claude Code session, Docker, an app, a dev server) and each
+group opens to show its members. Every list sorts by CPU, memory or GPU.
 
-Work in progress.
+A small Swift collector samples the machine once a second and serves the page on
+**http://127.0.0.1:4777**. The page is only reachable from this Mac.
+
+## Open it
+
+```sh
+scripts/start.sh        # builds if needed, starts in the background, prints the URL
+```
+
+Open http://127.0.0.1:4777 in Safari. To make it behave like its own app: File > Add to Dock.
+
+Keyboard: `/` jumps to the filter, `Esc` clears it.
+
+## Start, stop, start at login
+
+| What | Command |
+| --- | --- |
+| Start in the background | `scripts/start.sh` |
+| Stop | `scripts/stop.sh` (only ever stops the process in `.run/jarvis-monitor.pid`) |
+| Start at login (launch agent) | `scripts/install-launch-agent.sh` (`--dry-run` shows what it would do) |
+| Remove the launch agent | `scripts/uninstall-launch-agent.sh` |
+| Rebuild after changing Swift code | `scripts/build.sh`, then stop and start |
+| Check the numbers against macOS's tools | `python3 scripts/crosscheck.py` |
+
+The log is `~/Library/Logs/jarvis-monitor.log`. The page's files in `web/` are read from disk on
+every request, so page changes only need a browser reload. A different port: `JARVIS_PORT=4800 scripts/start.sh`.
+
+The launch agent (`local.jarvis-monitor`) is **not installed**. It runs `bin/jarvis-monitor` at
+login, restarts it if it crashes, and logs to the same file.
+
+## Where the numbers come from
+
+Nothing needs admin rights, and nothing spawns `ioreg` or `powermetrics`.
+
+| Number | Source |
+| --- | --- |
+| CPU total and per core | `host_processor_info` tick counters, difference between samples |
+| Core kinds (6 super, 12 performance) | `cluster-type` of each CPU in the device tree, named by `hw.perflevelN.name` |
+| Memory used, wired, compressed, cached | `host_statistics64` (same counters as `vm_stat`); used = app + wired + compressed, as in Activity Monitor |
+| Swap | `sysctl vm.swapusage` |
+| Memory pressure | `kern.memorystatus_level` (the free percentage `memory_pressure` prints); state from `kern.memorystatus_vm_pressure_level` |
+| GPU utilisation, renderer, tiler, GPU memory | `PerformanceStatistics` on the `IOAccelerator` registry entry, read through IOKit |
+| GPU per process | `accumulatedGPUTime` in each `AGXDeviceUserClient`'s `AppUsage`, summed per pid, difference over elapsed time |
+| CPU and memory per process (yours) | `proc_pid_rusage`: CPU time and `ri_phys_footprint`, the number Activity Monitor calls Memory |
+| CPU per process (other users, e.g. root) | `/bin/ps` every 2 seconds (it is setuid root, so it may read them) |
+| Names, command lines, folders | `sysctl KERN_PROCARGS2`, `proc_pidpath`, `PROC_PIDVNODEPATHINFO` |
+
+Per-process CPU uses Activity Monitor's convention: 100% is one full core, so this 18-core Mac
+tops out at 1800%. The CPU gauge is the share of the whole chip.
+
+Per-process work (the process table, GPU clients, `ps`) only runs while a page is open or for
+20 seconds after a call to `/api/snapshot`. Machine totals are sampled always, so the graphs
+have five minutes of history when a page opens.
+
+Measured cost on this Mac: 0.05% of one core with no page open; about 1% of one core with a page
+open (0.5% the collector, 0.5% the `ps` helper); about 14 MB of memory. Its own row in the list
+counts the `ps` helper too.
+
+## How processes are grouped
+
+In order, first match wins:
+
+1. Each **Claude Code** session (`claude`) is a group, with its MCP servers and other helpers,
+   labelled by the session's folder.
+2. A shell a Claude session started (a Bash tool command) is its own group, named after the
+   oldest command in it ("uv run uvicorn app.main:app :8400"). So a dev server Claude started is
+   one group, linked back to the session.
+3. A command typed in a terminal (the non-shell child of a shell, `login`, `sshd-session` or
+   `tmux`) is its own group with its children: one dev server = one group. Shells stay with
+   their terminal.
+4. Anything in **Docker.app** or named `com.docker.*` is **Docker**, including the
+   Virtualization framework VM (found via macOS's "responsible process" link).
+5. Processes started by launchd follow their responsible process (XPC services join their app),
+   except plain command-line programs, which would otherwise be credited to the terminal they
+   were first started from.
+6. App bundles group by their outermost `.app` name (all Chrome helpers are Google Chrome).
+7. WindowServer and kernel_task are their own rows; other daemons and agents that belong to
+   macOS or other users are rolled into **macOS services**.
+
+The rules live in `assignGroups` in `Sources/Processes.swift`.
+
+## Known limits
+
+- **GPU memory is a total only.** macOS does not report GPU memory per process, so the page
+  shows none.
+- **Processes owned by other users** (root and system accounts, about 280 here): their memory
+  footprint needs admin rights and shows as `n/a`; the tooltip gives their resident size from
+  `ps` instead. A group total with such members is marked `+`. Their CPU comes from `ps` and
+  updates every 2 seconds, not every second.
+- **kernel_task's CPU** is not readable at all without admin rights (`top` can, because it is
+  setuid root). It shows as `n/a`.
+- A process that starts between two samples shows 0% CPU for its first second.
+- GPU utilisation is the driver's own figure; on Apple Silicon the GPU and CPU share memory, so
+  "GPU memory in use" is part of the memory used above it (mostly under wired).
+- `responsibility_get_pid_responsible_for_pid` is a private libSystem call. If a future macOS
+  removes it, grouping still works but XPC services fall into macOS services.
+
+## Files
+
+- `Sources/` the collector: `SystemStats.swift` (machine totals, GPU, core map),
+  `Processes.swift` (process table, `ps` helper, grouping), `Collector.swift` (sampling loop,
+  history, JSON), `Server.swift` (HTTP and server-sent events), `main.swift`.
+- `web/` the page: `index.html`, `style.css`, `app.js`, icon and manifest. No build step, no dependencies.
+- `scripts/` build, start, stop, launch agent, cross-check.
+
+HTTP endpoints: `/` the page, `/events` the live stream (a `hello` event with history, then a
+`frame` every second), `/api/snapshot` the latest frame as JSON, `/api/health`.
