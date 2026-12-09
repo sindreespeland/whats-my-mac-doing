@@ -108,11 +108,19 @@ HTTP endpoints: `/` the page, `/events` the live stream (a `hello` event with hi
 
 ## Viewing from another Mac
 
-Open **http://sindres-mac-mini:4777** (Tailscale must be on). Add to Dock works there too.
+The collector can also listen on the Mac's Tailscale address (never the home network or the
+internet) and accept connections only from the Tailscale IPs listed in `remote-peers.conf`, a
+local file that stays out of git (start from `remote-peers.example.conf`). Tailscale
+authenticates peer addresses, so other devices on the tailnet are refused, including ones owned by
+other people. On the other Mac, open `http://<mac-name>:4777`, or run
+`scripts/install.sh --wallpaper-from <mac-name>` to make it that Mac's wallpaper. If Tailscale
+starts after the collector, the collector binds within 30 seconds.
 
-The collector also listens on the Mac mini's Tailscale address (100.98.53.125), never on the home
-network or the internet, and accepts connections only from the Tailscale IPs in
-`remote-peers.conf` (now: the home MacBook). Tailscale authenticates those addresses, so other
-devices on the tailnet, including ones owned by other people, are refused. To add the work
-MacBook, uncomment its line and restart; to make the page local only again, empty the file.
-If Tailscale starts after the collector, it binds within 30 seconds.
+## The wallpaper
+
+`bin/whats-my-mac-doing-wallpaper` (source in `wallpaper/`) is a small AppKit app that shows
+`/wall` in a borderless window one level below the desktop icons, on every screen and every Space.
+It ignores clicks, has no Dock icon, reloads after sleep, and retries every 10 seconds if the
+collector is not answering. The page draws once a second with no animations or transitions:
+measured on this Mac, the wallpaper and its WebKit helpers use about 2% of one core. Open pages
+reload by themselves when the files in `web/` change, so design updates need no restart.

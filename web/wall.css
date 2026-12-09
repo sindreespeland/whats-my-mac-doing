@@ -1,5 +1,5 @@
-/* The wallpaper: a still scene where only the numbers move. Nothing animates continuously,
-   so it costs almost nothing while it sits behind your windows. */
+/* The wallpaper: a still scene where only the numbers move. No animations or transitions at all:
+   it redraws once a second and costs almost nothing while it sits behind your windows. */
 :root {
   --void: #02060A;
   --cpu: #5FE3FF;
@@ -67,11 +67,11 @@ body::after {
 .core { position: relative; width: calc(var(--u) * 56); aspect-ratio: 1; flex: none; }
 .rings { width: 100%; height: 100%; overflow: visible; }
 .rings .track { fill: none; stroke-opacity: 0.1; }
-.rings .glow { fill: none; stroke-opacity: 0.22; transition: stroke-dashoffset 0.5s ease-out; }
-.rings .arc { fill: none; transition: stroke-dashoffset 0.5s ease-out; }
+.rings .glow { fill: none; stroke-opacity: 0.22; }
+.rings .arc { fill: none; }
 .rings .tick { stroke: rgba(207, 228, 255, 0.35); }
 .rings .tick.major { stroke: rgba(207, 228, 255, 0.7); }
-.rings .heat-arc { fill: none; stroke: var(--heat); transition: stroke-dashoffset 0.5s ease-out, stroke 0.4s; }
+.rings .heat-arc { fill: none; stroke: var(--heat); }
 .rings .lbl { font: 400 9px var(--f); letter-spacing: 0.12em; }
 .warn .rings .arc.cpu, .warn-cpu .rings .arc.cpu { stroke: var(--amber); }
 
@@ -101,7 +101,7 @@ body::after {
 .busy .what { font-size: calc(var(--u) * 1.8); color: var(--steel); white-space: nowrap; margin-left: calc(var(--u) * 2); }
 .busy .what b { font-weight: 400; color: var(--c); font-size: calc(var(--u) * 2.4); margin-left: 0.4em; }
 .busy .bar { grid-column: 1 / -1; height: 2px; background: rgba(95, 227, 255, 0.08); position: relative; overflow: hidden; }
-.busy .bar i { position: absolute; inset: 0; background: var(--c); box-shadow: 0 0 6px var(--c); transform-origin: left; transition: transform 0.5s ease-out; }
+.busy .bar i { position: absolute; inset: 0; background: var(--c); box-shadow: 0 0 6px var(--c); transform-origin: left; }
 .busy .empty { color: var(--dim); font-size: calc(var(--u) * 2); }
 
 .host { position: fixed; left: calc(var(--u) * 7); bottom: calc(var(--u) * 4); z-index: 1; font-size: calc(var(--u) * 1.7); color: var(--dim); letter-spacing: 0.08em; font-stretch: 115%; }
