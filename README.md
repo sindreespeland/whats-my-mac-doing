@@ -59,7 +59,12 @@ Per-process work (the process table, GPU clients, `ps`) only runs while a page i
 20 seconds after a call to `/api/snapshot`. Machine totals are sampled always, so the graphs
 have five minutes of history when a page opens.
 
-Measured cost on this Mac: 0.05% of one core with no page open; about 1% of one core with a page
+The page itself is built to stay cheap: graphs redraw once a second, and nothing animates
+permanently (a constant animation keeps the browser rendering every frame, which showed up as
+about 75% of a core and 35% GPU in Chrome). In a headless browser the page costs about 6% of one
+core, against 78% for the first version.
+
+Measured cost of the collector on this Mac: 0.05% of one core with no page open; about 1% of one core with a page
 open (0.5% the collector, 0.5% the `ps` helper); about 14 MB of memory. Its own row in the list
 counts the `ps` helper too.
 

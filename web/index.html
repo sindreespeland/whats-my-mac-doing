@@ -35,7 +35,7 @@
     <article class="inst" style="--c: var(--cpu)">
       <div class="gauge" data-gauge="cpu"></div>
       <div class="inst-body">
-        <canvas class="graph" data-graph="cpu" role="img" aria-label="CPU over the last five minutes"></canvas>
+        <div class="graph-box"><canvas class="graph" data-graph="cpu" role="img" aria-label="CPU over the last five minutes"></canvas></div>
         <div id="cores" class="cores" aria-label="Activity per core"></div>
       </div>
     </article>
@@ -43,7 +43,7 @@
     <article class="inst" style="--c: var(--mem)">
       <div class="gauge" data-gauge="mem"></div>
       <div class="inst-body">
-        <canvas class="graph" data-graph="mem" role="img" aria-label="Memory over the last five minutes"></canvas>
+        <div class="graph-box"><canvas class="graph" data-graph="mem" role="img" aria-label="Memory over the last five minutes"></canvas></div>
         <p class="line" id="mem-line"></p>
       </div>
     </article>
@@ -51,7 +51,7 @@
     <article class="inst" style="--c: var(--gpu)">
       <div class="gauge" data-gauge="gpu"></div>
       <div class="inst-body">
-        <canvas class="graph" data-graph="gpu" role="img" aria-label="GPU over the last five minutes"></canvas>
+        <div class="graph-box"><canvas class="graph" data-graph="gpu" role="img" aria-label="GPU over the last five minutes"></canvas></div>
         <p class="line" id="gpu-line"></p>
       </div>
     </article>

@@ -44,12 +44,6 @@ body {
   mask-image: radial-gradient(ellipse at 40% 30%, #000 30%, transparent 85%);
 }
 .hud-scan { background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px); }
-.hud-scan::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 140px;
-  background: linear-gradient(to bottom, transparent, rgba(95, 227, 255, 0.05), transparent);
-  animation: sweep 9s linear infinite; will-change: transform;
-}
-@keyframes sweep { from { transform: translateY(-160px); } to { transform: translateY(110vh); } }
 
 /* Header */
 .topbar {
@@ -62,9 +56,8 @@ body {
 h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.04em; font-stretch: 125%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status { display: flex; align-items: center; gap: 12px; flex: none; }
 .link i { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-.link[data-state="live"] i { background: var(--gpu); box-shadow: 0 0 8px var(--gpu); animation: beat 1s ease-out infinite; }
+.link[data-state="live"] i { background: var(--gpu); box-shadow: 0 0 8px var(--gpu); }
 .link[data-state="lost"] i { background: var(--amber); }
-@keyframes beat { 0% { opacity: 1; } 60% { opacity: 0.35; } 100% { opacity: 1; } }
 .clock { font-weight: 200; font-size: 18px; font-stretch: 125%; letter-spacing: 0.05em; }
 
 /* Layout */
@@ -87,7 +80,8 @@ h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.04em; font-
 
 .inst { display: grid; grid-template-columns: auto 1fr; gap: clamp(12px, 1.8vw, 24px); align-items: center; padding: 14px clamp(12px, 1.6vw, 18px); flex: 1; }
 .inst-body { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.graph { width: 100%; height: 96px; display: block; }
+.graph-box { position: relative; height: 96px; overflow: hidden; }
+.graph { position: absolute; left: 0; top: 0; height: 100%; display: block; }
 
 .line { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12.5px; color: var(--text); font-stretch: 92%; min-height: 18px; }
 .line span { white-space: nowrap; }
@@ -99,7 +93,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.04em; font-
 .cores { display: flex; gap: 14px; height: 30px; }
 .cluster { display: flex; gap: 3px; align-items: flex-end; flex: var(--n) 1 0; min-width: 0; }
 .core { flex: 1; height: 100%; position: relative; background: rgba(95, 227, 255, 0.07); }
-.core i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--cpu); box-shadow: 0 0 6px rgba(95, 227, 255, 0.55); transition: height 0.8s cubic-bezier(.3,.7,.3,1); }
+.core i { position: absolute; inset: 0; background: var(--cpu); box-shadow: 0 0 6px rgba(95, 227, 255, 0.55); transform-origin: bottom; transform: scaleY(0); }
 .core.hot i { background: var(--amber); box-shadow: 0 0 6px rgba(255, 182, 72, 0.6); }
 
 /* Gauges */
@@ -108,13 +102,14 @@ h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.04em; font-
 .g-ticks line { stroke: var(--c); stroke-opacity: 0.35; stroke-width: 1; }
 .g-ticks line.major { stroke-opacity: 0.75; }
 .g-ticks line.hot { stroke: var(--amber); stroke-opacity: 0.55; }
-.g-spin { transform-origin: 100px 100px; animation: spin 48s linear infinite; }
-.g-spin.rev { animation-duration: 80s; animation-direction: reverse; }
-@keyframes spin { to { transform: rotate(360deg); } }
+/* The rings are drawn but do not turn: a permanent animation keeps the browser rendering every frame. */
+.g-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-ring.rev { transform: rotate(17deg); }
 .g-track { stroke: var(--c); stroke-opacity: 0.12; }
-.g-arc { stroke: var(--c); filter: drop-shadow(0 0 4px var(--c)); transition: stroke-dashoffset 0.9s cubic-bezier(.3,.7,.3,1), stroke 0.4s; }
-.gauge.warn .g-arc { stroke: var(--amber); filter: drop-shadow(0 0 5px var(--amber)); }
-.gauge.crit .g-arc { stroke: var(--red); filter: drop-shadow(0 0 6px var(--red)); }
+.g-arc, .g-glow { stroke: var(--c); transition: stroke-dashoffset 0.3s ease-out; }
+.g-glow { stroke-opacity: 0.25; }
+.gauge.warn .g-arc, .gauge.warn .g-glow { stroke: var(--amber); }
+.gauge.crit .g-arc, .gauge.crit .g-glow { stroke: var(--red); }
 .g-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .g-val {
   font-size: clamp(32px, 3.6vw, 44px); font-weight: 200; font-stretch: 125%; line-height: 1; letter-spacing: -0.01em;
@@ -165,7 +160,7 @@ button.nm:disabled { cursor: default; }
 .member .num { font-size: 12.5px; color: #a9cddd; }
 .num.na { color: var(--dim); font-size: 12px; }
 .num.hot { color: var(--amber); }
-.num .meter { position: absolute; right: 0; bottom: -5px; height: 1.5px; background: var(--cpu); box-shadow: 0 0 5px var(--cpu); transition: width 0.6s ease; }
+.num .meter { position: absolute; right: 0; bottom: -5px; width: 100%; height: 1.5px; background: var(--cpu); box-shadow: 0 0 5px var(--cpu); transform-origin: right; }
 .more-btn { color: var(--steel); cursor: pointer; font-size: 12px; }
 .more-btn:hover { color: var(--cpu); }
 
@@ -186,7 +181,7 @@ button.nm:disabled { cursor: default; }
   .inst { gap: 12px; padding: 10px 12px; }
   .gauge { width: 104px; }
   .g-val { font-size: 28px; }
-  .graph { height: 64px; }
+  .graph-box { height: 64px; }
   .cores { height: 22px; gap: 8px; }
   .thead, .row { grid-template-columns: minmax(0, 1fr) 48px 66px 42px; gap: 6px; }
   .row.member { padding-left: 24px; }
@@ -194,6 +189,5 @@ button.nm:disabled { cursor: default; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hud-scan::after, .g-spin, .link[data-state="live"] i { animation: none; }
-  .g-arc, .core i, .num .meter, .chev { transition: none; }
+  .g-arc, .g-glow, .core i, .num .meter, .chev { transition: none; }
 }

@@ -65,15 +65,16 @@ function buildGauge(el, key, label) {
     ticks += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" class="${major ? 'major' : ''} ${frac > 0.85 ? 'hot' : ''}"/>`;
   }
   el.innerHTML = `
+    <svg class="g-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="none" stroke="var(--c)" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="2 5 34 5 2 12"/></svg>
+    <svg class="g-ring rev" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="64" fill="none" stroke="var(--c)" stroke-opacity="0.28" stroke-width="0.7" stroke-dasharray="1 3"/></svg>
     <svg viewBox="0 0 200 200" aria-hidden="true">
-      <circle class="g-spin" cx="100" cy="100" r="98" fill="none" stroke="var(--c)" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="2 5 34 5 2 12"/>
-      <circle class="g-spin rev" cx="100" cy="100" r="64" fill="none" stroke="var(--c)" stroke-opacity="0.28" stroke-width="0.7" stroke-dasharray="1 3"/>
       <g class="g-ticks">${ticks}</g>
       <path class="g-track" d="${arc}" fill="none" stroke-width="9"/>
+      <path class="g-glow" d="${arc}" fill="none" stroke-width="17" stroke-dasharray="${ARC_LEN.toFixed(2)}" stroke-dashoffset="${ARC_LEN.toFixed(2)}"/>
       <path class="g-arc" d="${arc}" fill="none" stroke-width="9" stroke-dasharray="${ARC_LEN.toFixed(2)}" stroke-dashoffset="${ARC_LEN.toFixed(2)}"/>
     </svg>
     <div class="g-center"><div class="g-val"><span>--</span><small>%</small></div><div class="g-lab">${esc(label)}</div></div>`;
-  gauges[key] = { el, arc: el.querySelector('.g-arc'), val: el.querySelector('.g-val span') };
+  gauges[key] = { el, arcs: el.querySelectorAll('.g-arc, .g-glow'), val: el.querySelector('.g-val span') };
   el.setAttribute('role', 'meter');
   el.setAttribute('aria-valuemin', '0');
   el.setAttribute('aria-valuemax', '100');
@@ -83,7 +84,8 @@ function buildGauge(el, key, label) {
 function setGauge(key, v, level, tip) {
   const g = gauges[key];
   const clamped = Math.max(0, Math.min(100, v));
-  g.arc.style.strokeDashoffset = (ARC_LEN * (1 - clamped / 100)).toFixed(2);
+  const off = (ARC_LEN * (1 - clamped / 100)).toFixed(2);
+  g.arcs.forEach((a) => { a.style.strokeDashoffset = off; });
   g.val.textContent = v >= 99.5 ? '100' : v.toFixed(0);
   g.el.classList.toggle('warn', level === 'warn');
   g.el.classList.toggle('crit', level === 'crit');
@@ -118,11 +120,15 @@ function pushFrame(f) {
 const graphs = {};
 document.querySelectorAll('canvas.graph').forEach((c) => { graphs[c.dataset.graph] = { canvas: c, ctx: c.getContext('2d') }; });
 
+/** Size the canvas to its box plus one sample step, so it can slide one step per second. */
 function fitCanvas(c) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  return dpr;
+  const boxW = c.parentElement.clientWidth, boxH = c.parentElement.clientHeight;
+  const step = boxW / (HIST - 1);
+  const cssW = boxW + step;
+  const w = Math.round(cssW * dpr), h = Math.round(boxH * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.width = `${cssW}px`; }
+  return { dpr, step };
 }
 
 function hexA(hex, a) {
@@ -130,16 +136,16 @@ function hexA(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-function drawGraph(key, series, frac) {
+function drawGraph(key, series) {
   const { canvas: c, ctx } = graphs[key];
-  const dpr = fitCanvas(c);
+  const { dpr, step } = fitCanvas(c);
   const w = c.width, h = c.height;
   if (!w || !h) return;
-  const top = 4 * dpr, pad = 2 * dpr, dx = w / (HIST - 1);
+  const top = 4 * dpr, pad = 2 * dpr, dx = step * dpr;
   const yOf = (v) => h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad - top);
   ctx.clearRect(0, 0, w, h);
 
-  // Grid: quarter lines, and a line per minute that scrolls with the data.
+  // Grid: quarter lines, and a line per minute that moves with the data.
   ctx.lineWidth = 1;
   ctx.strokeStyle = 'rgba(95,227,255,0.06)';
   ctx.beginPath();
@@ -147,7 +153,7 @@ function drawGraph(key, series, frac) {
   const t = state.hist.t, n = t.length;
   for (let i = 1; i < n; i++) {
     if (Math.floor(t[i] / 60000) !== Math.floor(t[i - 1] / 60000)) {
-      const x = Math.round(w - (n - 1 - i + frac) * dx) + 0.5;
+      const x = Math.round(w - (n - 1 - i) * dx) + 0.5;
       ctx.moveTo(x, top); ctx.lineTo(x, h);
     }
   }
@@ -158,12 +164,11 @@ function drawGraph(key, series, frac) {
   for (const s of series) {
     const d = s.data, m = d.length;
     if (m < 2) continue;
-    const xs = (i) => w - (m - 1 - i + frac) * dx;
+    const xs = (i) => w - (m - 1 - i) * dx;
     const trace = () => {
       ctx.beginPath();
       ctx.moveTo(xs(0), yOf(d[0]));
       for (let i = 1; i < m; i++) ctx.lineTo(xs(i), yOf(d[i]));
-      ctx.lineTo(w, yOf(d[m - 1]));
     };
     trace();
     ctx.lineTo(w, h); ctx.lineTo(xs(0), h); ctx.closePath();
@@ -181,28 +186,22 @@ function drawGraph(key, series, frac) {
     ctx.lineWidth = 1.4 * dpr;
     ctx.stroke();
   }
-  ctx.fillStyle = hexA(COLORS.cpu, 0.5);
-  ctx.fillRect(w - dpr, top, dpr, h - top);
+
+  // The newest point is drawn one step past the box's right edge; shift it into view. The graph
+  // moves about two pixels a second, so redrawing once a second looks smooth, and nothing has to
+  // animate continuously (which would keep the browser drawing frames and warm the Mac).
+  c.style.transform = `translateX(${-step}px)`;
 }
 
 function drawAll() {
   const h = state.hist;
-  if (!h) return;
-  const frac = Math.min(1, Math.max(0, (performance.now() - state.lastArrival) / 1000));
-  drawGraph('cpu', [{ data: h.cpu, color: COLORS.cpu }], frac);
+  if (!h || document.hidden) return;
+  drawGraph('cpu', [{ data: h.cpu, color: COLORS.cpu }]);
   drawGraph('mem', [
     { data: h.memUsedPct, color: COLORS.mem, fillAlpha: 0.22 },
     { data: h.memCompPct, color: COLORS.mem, fillAlpha: 0.3, line: false },
-  ], frac);
-  drawGraph('gpu', [{ data: h.gpuUtil, color: COLORS.gpu }], frac);
-}
-
-let lastDraw = 0;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-function loop(ts) {
-  // About 30 frames a second is smooth enough and keeps the page's own cost low.
-  if (ts - lastDraw > 32) { lastDraw = ts; drawAll(); }
-  if (!reduceMotion.matches) requestAnimationFrame(loop);
+  ]);
+  drawGraph('gpu', [{ data: h.gpuUtil, color: COLORS.gpu }]);
 }
 
 // ---------- cores ----------
@@ -231,7 +230,7 @@ function updateCores(cores) {
   cores.forEach((v, i) => {
     const b = coreBars[i];
     if (!b) return;
-    b.fill.style.height = `${Math.max(0, Math.min(100, v))}%`;
+    b.fill.style.transform = `scaleY(${(Math.max(0, Math.min(100, v)) / 100).toFixed(3)})`;
     b.el.classList.toggle('hot', v > 90);
     b.el.title = `Core ${i} (${b.kind}): ${v.toFixed(0)}%`;
   });
@@ -363,7 +362,7 @@ function fillNum(cell, text, cls, frac, tip) {
   if (sorted) {
     if (!cell._meter) { cell._meter = document.createElement('i'); cell._meter.className = 'meter'; }
     if (cell._meter.parentNode !== cell) cell.appendChild(cell._meter);
-    cell._meter.style.width = `${Math.min(1, frac) * 100}%`;
+    cell._meter.style.transform = `scaleX(${Math.min(1, frac).toFixed(3)})`;
   } else if (cell._meter?.parentNode) {
     cell._meter.remove();
   }
@@ -513,7 +512,7 @@ function onFrame(e) {
   state.model = buildModel(f) || state.model;
   updateTotals(f);
   render();
-  if (reduceMotion.matches) drawAll();
+  drawAll();
   setLink('live', 'Live');
   $('#offline').hidden = true;
   if (f.procs && state.meta.size > f.procs.length * 1.5) {
@@ -571,5 +570,4 @@ buildGauge($('[data-gauge="cpu"]'), 'cpu', 'CPU');
 buildGauge($('[data-gauge="mem"]'), 'mem', 'Memory');
 buildGauge($('[data-gauge="gpu"]'), 'gpu', 'GPU');
 connect();
-requestAnimationFrame(loop);
-reduceMotion.addEventListener?.('change', () => { if (!reduceMotion.matches) requestAnimationFrame(loop); });
+window.addEventListener('resize', drawAll);
