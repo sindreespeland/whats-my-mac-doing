@@ -42,6 +42,17 @@ function fmtPct(v) {
   if (v < 0.05) return '';
   return v >= 10 ? v.toFixed(0) : v.toFixed(1);
 }
+/** Shares of the whole machine, so the rows add up to the gauges above them. */
+const cpuShare = (v) => (v < 0 ? v : v / (state.info?.ncpu || 1));       // % of one core -> % of all cores
+const pctText = (v) => { const t = fmtPct(v); return t && t !== 'n/a' ? `${t}%` : t; };
+const memShare = (b) => {
+  const total = state.info?.memTotal;
+  if (!total || b <= 0) return '';
+  const p = (b / total) * 100;
+  return p < 0.5 ? '' : `${p.toFixed(0)}%`;
+};
+const cpuTip = (v) => (v >= 0 ? `${fmtPct(v) || '0'}% of one core` : '');
+
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function lastSegment(path) {
   if (!path || path === '~') return 'home folder';
@@ -419,10 +430,15 @@ function setTitle(node, text) {
 }
 
 /** One number cell. Only the column being sorted gets the glowing meter. */
-function fillNum(cell, text, cls, frac, tip) {
+function fillNum(cell, text, cls, frac, tip, sub = '') {
   const want = `num${cls ? ' ' + cls : ''}`;
   if (cell.className !== want) cell.className = want;
-  if (!cell._text) { cell._text = document.createTextNode(''); cell.prepend(cell._text); }
+  if (!cell._text) {
+    cell._sub = document.createElement('small');
+    cell._text = document.createTextNode('');
+    cell.prepend(cell._sub, cell._text);
+  }
+  if (cell._sub.textContent !== sub) cell._sub.textContent = sub;
   if (cell._text.data !== text) cell._text.data = text;
   const sorted = cell.dataset.k === state.sort && frac > 0.05;
   if (sorted) {
@@ -448,12 +464,13 @@ function fillGroup(el, g, maxes) {
   r.nm.dataset.group = g.id;
 
   const cpuNA = g.cpuNA === g.members.length;
-  fillNum(r.cpu, cpuNA ? 'n/a' : fmtPct(g.cpu), cpuNA ? 'na' : g.cpu >= 90 ? 'hot' : '', g.cpu / maxes.cpu,
-    g.cpuNA ? `${g.cpuNA} process${g.cpuNA > 1 ? 'es' : ''} not measured (kernel_task needs admin rights)` : '');
+  fillNum(r.cpu, cpuNA ? 'n/a' : pctText(cpuShare(g.cpu)), cpuNA ? 'na' : g.cpu >= 90 ? 'hot' : '', g.cpu / maxes.cpu,
+    [cpuTip(g.cpu), g.cpuNA ? `${g.cpuNA} process${g.cpuNA > 1 ? 'es' : ''} not measured (kernel_task needs admin rights)` : ''].filter(Boolean).join('. '));
   const memNA = g.memNA === g.members.length;
   fillNum(r.mem, memNA ? 'n/a' : fmtBytes(g.mem), memNA ? 'na' : '', g.mem / maxes.mem,
-    g.memNA ? `Leaves out ${g.memNA} process${g.memNA > 1 ? 'es' : ''} owned by other users (resident size ${fmtBytes(g.rss)}); reading them needs admin rights` : '');
-  fillNum(r.gpu, fmtPct(g.gpu), g.gpu >= 50 ? 'hot' : '', g.gpu / maxes.gpu, '');
+    g.memNA ? `Leaves out ${g.memNA} process${g.memNA > 1 ? 'es' : ''} owned by other users (resident size ${fmtBytes(g.rss)}); reading them needs admin rights` : '',
+    memNA ? '' : memShare(g.mem));
+  fillNum(r.gpu, pctText(g.gpu), g.gpu >= 50 ? 'hot' : '', g.gpu / maxes.gpu, '');
 }
 
 function fillProc(el, p, maxes, flat) {
@@ -464,12 +481,13 @@ function fillProc(el, p, maxes, flat) {
   setText(r.count, '');
   const where = flat && p.group ? `\nIn ${[p.group.prefix, p.group.title].filter(Boolean).join(' ')}` : '';
   setTitle(r.nm, `${p.cmd || p.name}\npid ${p.pid}${p.user ? `, ${p.user}` : ''}${where}`);
-  fillNum(r.cpu, fmtPct(p.cpu), p.cpu < 0 ? 'na' : p.cpu >= 90 ? 'hot' : '', p.cpu / maxes.cpu,
-    p.cpu < 0 ? 'Not readable without admin rights' : '');
+  fillNum(r.cpu, pctText(cpuShare(p.cpu)), p.cpu < 0 ? 'na' : p.cpu >= 90 ? 'hot' : '', p.cpu / maxes.cpu,
+    p.cpu < 0 ? 'Not readable without admin rights' : cpuTip(p.cpu));
   const memNA = p.mem < 0;
   fillNum(r.mem, memNA ? 'n/a' : fmtBytes(p.mem), memNA ? 'na' : '', memNA ? 0 : p.mem / maxes.mem,
-    memNA ? `Owned by ${p.user}; needs admin rights${p.rss > 0 ? ` (resident size ${fmtBytes(p.rss)})` : ''}` : '');
-  fillNum(r.gpu, fmtPct(p.gpu), p.gpu >= 50 ? 'hot' : '', p.gpu / maxes.gpu, '');
+    memNA ? `Owned by ${p.user}; needs admin rights${p.rss > 0 ? ` (resident size ${fmtBytes(p.rss)})` : ''}` : '',
+    memNA ? '' : memShare(p.mem));
+  fillNum(r.gpu, pctText(p.gpu), p.gpu >= 50 ? 'hot' : '', p.gpu / maxes.gpu, '');
 }
 
 function render() {

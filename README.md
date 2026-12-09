@@ -69,8 +69,11 @@ Nothing needs admin rights, and nothing spawns `ioreg` or `powermetrics`.
 | GPU power (watts) | the `GPU Energy` counter in IOReport's "Energy Model" group (private `libIOReport`) |
 | Warm / slowing down | `ProcessInfo.thermalState`: macOS's own verdict on whether it has started slowing the chip to cool it |
 
-Per-process CPU uses Activity Monitor's convention: 100% is one full core, so this 18-core Mac
-tops out at 1800%. The CPU gauge is the share of the whole chip.
+The list shows every number as a share of the whole, like the gauges, so the rows add up to the
+gauge above them: CPU as a share of all 18 cores, memory as a size plus its share of the 64 GB,
+GPU as a share of GPU time. The CPU tooltip gives the Activity Monitor style figure (100% = one
+full core). The sum of the CPU column falls a little short of the gauge, mostly because
+kernel_task cannot be read without admin rights.
 
 Per-process work (the process table, GPU clients, `ps`) only runs while a page is open or for
 20 seconds after a call to `/api/snapshot`. Machine totals are sampled always, so the graphs
