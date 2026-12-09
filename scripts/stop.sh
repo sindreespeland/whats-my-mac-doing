@@ -1,10 +1,10 @@
 #!/bin/bash
 # Stop a collector started with scripts/start.sh. Touches only the process in our pid file,
-# and only if it really is bin/jarvis-monitor.
+# and only if it really is bin/whats-my-mac-doing.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PIDFILE="$ROOT/.run/jarvis-monitor.pid"
-LABEL="local.jarvis-monitor"
+PIDFILE="$ROOT/.run/collector.pid"
+LABEL="local.whats-my-mac-doing"
 
 if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   echo "The launch agent ($LABEL) runs the collector and would restart it."
@@ -18,7 +18,7 @@ if [[ ! -f "$PIDFILE" ]]; then
   exit 0
 fi
 pid=$(cat "$PIDFILE")
-if ! ps -p "$pid" -o command= 2>/dev/null | grep -q "bin/jarvis-monitor"; then
+if ! ps -p "$pid" -o command= 2>/dev/null | grep -q "bin/whats-my-mac-doing"; then
   echo "Not running (pid $pid is gone or is something else)."
   rm -f "$PIDFILE"
   exit 0

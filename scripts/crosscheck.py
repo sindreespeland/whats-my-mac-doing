@@ -169,7 +169,7 @@ def main():
     # --- The monitor itself ---------------------------------------------------------------
     info_pid = None
     for p in ours[-1]["procs"]:
-        if ours[-1]["meta"].get(str(p[0]), ["", ""])[1] == "jarvis-monitor":
+        if ours[-1]["meta"].get(str(p[0]), ["", ""])[1] == "whats-my-mac-doing":
             info_pid = p[0]
     if info_pid:
         print(f"\nThe monitor (pid {info_pid}) during this check: "

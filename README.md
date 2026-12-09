@@ -9,29 +9,29 @@ Your Mac is warm. The fan is humming. Activity Monitor shrugs.
 - **The culprits, grouped the way you think:** each Claude Code session, Docker and its VM, every app with all its helpers, every dev server with its children. Open a group to see its members.
 - **Click a gauge** to rank everything from worst to least.
 - **A straight answer on heat:** *Normal*, *Warm* or *Hot*, taken from macOS itself, plus what's causing it.
+- **A live wallpaper:** the same numbers as your desktop background, quietly updating behind your windows.
 
 It costs about 1% of one core, needs no admin rights, and nothing leaves your Mac unless you let it.
 
-## Run it on any Apple Silicon Mac
+## Install on any Apple Silicon Mac
 
 ```sh
-xcode-select --install       # once, if Apple's command line tools are missing
-git clone git@github.com:sindreespeland/whats-my-mac-doing.git
+git clone https://github.com/sindreespeland/whats-my-mac-doing.git
 cd whats-my-mac-doing
-scripts/start.sh             # builds, starts, prints the link
+scripts/install.sh
 ```
 
-Open **http://127.0.0.1:4777**. In Safari, File → Add to Dock turns it into an app.
+That's it. The dashboard is at **http://127.0.0.1:4777** (in Safari, File → Add to Dock turns it into an app), and your desktop is now live. Both start by themselves at every login. No admin password needed. If Apple's developer tools are missing, macOS offers to install them; run the script again afterwards.
 
 | Want to… | Run |
 | --- | --- |
-| stop it | `scripts/stop.sh` |
-| start it at every login | `scripts/install-launch-agent.sh` |
-| undo that | `scripts/uninstall-launch-agent.sh` |
+| just the dashboard, no wallpaper | `scripts/install.sh --no-wallpaper` |
+| get the latest version | `scripts/update.sh` |
+| remove everything | `scripts/uninstall.sh` |
 | check the numbers against `top`, `vm_stat` and `ioreg` | `python3 scripts/crosscheck.py` |
 
 ## Peek from another Mac
 
-Put that Mac's Tailscale IP in `remote-peers.conf`, then run `scripts/stop.sh && scripts/start.sh`. Open `http://<this-mac>:4777` over there. Devices that aren't listed can't get in.
+On this Mac, copy `remote-peers.example.conf` to `remote-peers.conf`, add the other Mac's Tailscale IP, and run `scripts/update.sh`. On the other Mac, open `http://<this-mac>:4777`, or make it your wallpaper with `scripts/install.sh --wallpaper-from <this-mac>`. Devices that aren't listed can't get in.
 
 Want the nerdy details (where every number comes from, how grouping works, what it can't see)? Read [docs/how-it-works.md](docs/how-it-works.md).

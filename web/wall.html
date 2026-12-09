@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>whats-my-mac-doing wallpaper</title>
+<link rel="stylesheet" href="/wall.css">
+</head>
+<body>
+<svg id="backdrop" class="backdrop" aria-hidden="true"></svg>
+
+<main class="scene">
+  <section class="core" aria-label="CPU, memory and GPU">
+    <svg id="rings" class="rings" viewBox="0 0 400 400" aria-hidden="true"></svg>
+    <div class="core-center">
+      <div class="temp"><span id="temp">--</span><small>°C</small></div>
+      <div id="verdict" class="verdict">Connecting</div>
+    </div>
+  </section>
+
+  <section class="reads">
+    <div class="read" style="--c: var(--cpu)">
+      <div class="read-head"><span class="lab">CPU</span><span class="val"><b id="v-cpu">--</b><small>%</small></span></div>
+      <canvas data-g="cpu"></canvas>
+    </div>
+    <div class="read" style="--c: var(--mem)">
+      <div class="read-head"><span class="lab">Memory</span><span class="val"><b id="v-mem">--</b><small>%</small></span></div>
+      <canvas data-g="mem"></canvas>
+    </div>
+    <div class="read" style="--c: var(--gpu)">
+      <div class="read-head"><span class="lab">GPU</span><span class="val"><b id="v-gpu">--</b><small>%</small></span></div>
+      <canvas data-g="gpu"></canvas>
+    </div>
+  </section>
+
+  <section class="busy" aria-label="Busiest right now">
+    <h2>Busiest right now</h2>
+    <ol id="busy"></ol>
+  </section>
+</main>
+
+<footer class="host" id="host"></footer>
+<script src="/wall.js"></script>
+</body>
+</html>

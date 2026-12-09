@@ -71,7 +71,7 @@ final class Server {
         l.stateUpdateHandler = { [port] state in
             switch state {
             case .ready:
-                logLine("jarvis-monitor listening on http://127.0.0.1:\(port)")
+                logLine("whats-my-mac-doing listening on http://127.0.0.1:\(port)")
             case .failed(let err):
                 logLine("listener failed on port \(port): \(err)")
                 exit(1)
@@ -223,6 +223,11 @@ final class Server {
             watchForClose(c)
         case "/api/snapshot":
             respond(c, status: "200 OK", type: "application/json", body: Data(collector.snapshot()))
+        case "/api/version":
+            // Newest modification time of the page's files: open pages reload when it changes.
+            respond(c, status: "200 OK", type: "text/plain", body: Data(webVersion().utf8))
+        case "/wall":
+            serveStatic(c, path: "/wall.html")
         case "/api/health":
             let body = "{\"ok\":true,\"clients\":\(collector.clientCount),\"live\":\(collector.live)}"
             respond(c, status: "200 OK", type: "application/json", body: Data(body.utf8))
@@ -236,6 +241,14 @@ final class Server {
         c.conn.receive(minimumIncompleteLength: 1, maximumLength: 1024) { [weak self] _, _, done, err in
             if done || err != nil { c.close() } else { self?.watchForClose(c) }
         }
+    }
+
+    private func webVersion() -> String {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: webDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        let newest = files.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+            .max()?.timeIntervalSince1970 ?? 0
+        return String(Int(newest * 1000))
     }
 
     private static let types: [String: String] = [

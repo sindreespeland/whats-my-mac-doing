@@ -342,7 +342,7 @@ function present(g, byId) {
   const from = parent ? `Started by the Claude session in ${lastSegment(parent.detail)}` : '';
   switch (g.kind) {
     case 'claude': return { prefix: 'Claude', cls: 'claude', title: lastSegment(g.detail), tip: `Claude Code session in ${g.detail}` };
-    case 'monitor': return { prefix: 'This monitor', cls: 'self', title: '', tip: 'jarvis-monitor' };
+    case 'monitor': return { prefix: 'This monitor', cls: 'self', title: '', tip: 'whats-my-mac-doing' };
     case 'docker': return { title: 'Docker', tip: g.detail };
     default: return { title: g.label, tip: [from, g.detail].filter(Boolean).join('\n') };
   }

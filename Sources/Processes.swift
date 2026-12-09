@@ -539,8 +539,8 @@ final class ProcTable {
             if a == 0 {
                 g = add(GroupMeta(id: "kernel", kind: "system", label: "kernel_task", detail: "macOS kernel", parent: "", root: 0))
             } else if let s = statics[a] {
-                if a == myPid || (s.isShell == false && s.exe == "jarvis-monitor") {
-                    g = add(GroupMeta(id: "p\(a)", kind: "monitor", label: "jarvis-monitor", detail: "this monitor",
+                if a == myPid || (s.isShell == false && s.exe == "whats-my-mac-doing") {
+                    g = add(GroupMeta(id: "p\(a)", kind: "monitor", label: "whats-my-mac-doing", detail: "this monitor",
                                       parent: "", root: a))
                 } else if s.isClaude {
                     g = add(GroupMeta(id: "p\(a)", kind: "claude", label: "Claude Code",

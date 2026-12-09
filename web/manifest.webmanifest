@@ -1,6 +1,6 @@
 {
-  "name": "Jarvis Monitor",
-  "short_name": "Jarvis",
+  "name": "What’s my Mac doing",
+  "short_name": "My Mac",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#03070B",

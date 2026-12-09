@@ -3,3 +3,4 @@
 *.log
 .DS_Store
 /.run/
+remote-peers.conf

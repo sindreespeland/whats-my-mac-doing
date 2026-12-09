@@ -3,11 +3,11 @@
 # Builds the binary first when it is missing or older than the sources.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PORT="${JARVIS_PORT:-4777}"
+PORT="${WMMD_PORT:-4777}"
 RUN="$ROOT/.run"
-PIDFILE="$RUN/jarvis-monitor.pid"
-LOG="${JARVIS_LOG:-$HOME/Library/Logs/jarvis-monitor.log}"
-LABEL="local.jarvis-monitor"
+PIDFILE="$RUN/collector.pid"
+LOG="${WMMD_LOG:-$HOME/Library/Logs/whats-my-mac-doing.log}"
+LABEL="local.whats-my-mac-doing"
 mkdir -p "$RUN" "$(dirname "$LOG")"
 
 if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
@@ -15,7 +15,7 @@ if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   exit 0
 fi
 
-if [[ -f "$PIDFILE" ]] && pid=$(cat "$PIDFILE") && ps -p "$pid" -o command= 2>/dev/null | grep -q "bin/jarvis-monitor"; then
+if [[ -f "$PIDFILE" ]] && pid=$(cat "$PIDFILE") && ps -p "$pid" -o command= 2>/dev/null | grep -q "bin/whats-my-mac-doing"; then
   echo "Already running (pid $pid): http://127.0.0.1:$PORT"
   exit 0
 fi
@@ -26,12 +26,12 @@ if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -x "$ROOT/bin/jarvis-monitor" ]] || [[ -n "$(find "$ROOT/Sources" -newer "$ROOT/bin/jarvis-monitor" -name '*.swift' 2>/dev/null)" ]]; then
+if [[ ! -x "$ROOT/bin/whats-my-mac-doing" ]] || [[ -n "$(find "$ROOT/Sources" -newer "$ROOT/bin/whats-my-mac-doing" -name '*.swift' 2>/dev/null)" ]]; then
   "$ROOT/scripts/build.sh"
 fi
 
 # nohup + a subshell detaches it from this terminal; it keeps running after the shell closes.
-( JARVIS_PORT="$PORT" JARVIS_WEB="$ROOT/web" nohup "$ROOT/bin/jarvis-monitor" >>"$LOG" 2>&1 & echo $! >"$PIDFILE" )
+( WMMD_PORT="$PORT" WMMD_WEB="$ROOT/web" nohup "$ROOT/bin/whats-my-mac-doing" >>"$LOG" 2>&1 & echo $! >"$PIDFILE" )
 pid=$(cat "$PIDFILE")
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
