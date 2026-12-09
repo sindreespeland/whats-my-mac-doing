@@ -48,5 +48,10 @@ body {
 .moon-graph { width: calc(var(--m) * 3.4); height: calc(var(--m) * 0.42); }
 .moon-cap { font-size: clamp(12px, calc(var(--m) * 0.085), 16px); letter-spacing: 0.22em; color: var(--c); margin-bottom: calc(var(--m) * -0.08); }
 .moons .top { width: calc(var(--m) * 3); gap: calc(var(--m) * 0.07); font-size: clamp(12px, calc(var(--m) * 0.088), 17px); }
+/* The list always reserves room for five rows, so a shorter list never shifts the gauges, the
+   graph or the caption: the block's height stays fixed and rows fill in from the top. */
+.moons .top { --rows: 5; line-height: 1.4; justify-content: flex-start;
+  height: calc(var(--rows) * 1.4em + (var(--rows) - 1) * var(--m) * 0.07); }
+.moons .top li { flex: none; }
 
 body.offline .moons { opacity: 0.35; }
