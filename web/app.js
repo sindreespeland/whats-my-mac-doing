@@ -16,9 +16,13 @@ const CAPTION = { cpu: 'Most CPU', mem: 'Most memory', gpu: 'Most GPU', heat: 'H
 if (WALL) {
   document.body.classList.add('wall');
   const q = new URLSearchParams(location.search);
-  for (const [k, v] of [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']]) {
-    document.documentElement.style.setProperty(`--inset-${v}`, `${Math.max(0, parseFloat(q.get(k)) || 0)}px`);
-  }
+  // The wallpaper app calls setInsets() when the Dock or menu bar changes size, without reloading.
+  const applyInsets = (t, r, b, l) => {
+    const root = document.documentElement.style;
+    [['top', t], ['right', r], ['bottom', b], ['left', l]].forEach(([k, v]) => root.setProperty(`--inset-${k}`, `${Math.max(0, +v || 0)}px`));
+  };
+  window.setInsets = (t, r, b, l) => { applyInsets(t, r, b, l); if (state.model) render(); };
+  applyInsets(q.get('t'), q.get('r'), q.get('b'), q.get('l'));
 }
 const $ = (s) => document.querySelector(s);
 const css = getComputedStyle(document.documentElement);
