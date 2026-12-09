@@ -6,6 +6,8 @@ import Darwin
 // Environment:
 //   JARVIS_PORT  port to listen on (default 4777)
 //   JARVIS_WEB   folder with the page's files (default: ../web next to the binary)
+//   JARVIS_PEERS file listing Tailscale peers allowed to open the page remotely
+//                (default: remote-peers.conf next to the web folder; none listed = local only)
 
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
@@ -31,9 +33,24 @@ if !FileManager.default.fileExists(atPath: webDir.appendingPathComponent("index.
 // Low priority: a monitor should never compete with the work it is watching.
 setpriority(PRIO_PROCESS, 0, 5)
 
+/// Tailscale IPs from remote-peers.conf: one per line, anything after the address is a comment.
+func loadPeers() -> Set<String> {
+    let url = env["JARVIS_PEERS"].map { URL(fileURLWithPath: $0) }
+        ?? webDir.deletingLastPathComponent().appendingPathComponent("remote-peers.conf")
+    guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+    var peers = Set<String>()
+    for line in text.split(separator: "\n") {
+        let first = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).first.map(String.init) ?? ""
+        let octets = first.split(separator: ".").compactMap { UInt8($0) }
+        // Only Tailscale addresses (100.64.0.0/10): never the home network or the internet.
+        if octets.count == 4, octets[0] == 100, octets[1] & 0xC0 == 64 { peers.insert(first) }
+    }
+    return peers
+}
+
 let queue = DispatchQueue(label: "jarvis.collector", qos: .utility)
 let collector = Collector(queue: queue)
-let server = Server(queue: queue, port: port, webDir: webDir, collector: collector)
+let server = Server(queue: queue, port: port, webDir: webDir, collector: collector, allowedPeers: loadPeers())
 do {
     try server.start()
 } catch {

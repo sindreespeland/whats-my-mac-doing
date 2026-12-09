@@ -43,7 +43,17 @@ final class Server {
     private var listener: NWListener?
     private var allowedHosts: Set<String>
 
-    init(queue: DispatchQueue, port: UInt16, webDir: URL, collector: Collector) {
+    // Remote viewing over Tailscale: a second listener on this Mac's Tailscale address, which only
+    // accepts connections from the peers listed in remote-peers.conf. Tailscale authenticates
+    // peer addresses, so the check cannot be spoofed from inside the tailnet.
+    private let allowedPeers: Set<String>
+    private var tailscaleListener: NWListener?
+    private var tailscaleIP: String?
+    private let shortName = ProcessInfo.processInfo.hostName.lowercased()
+        .replacingOccurrences(of: ".local", with: "")
+
+    init(queue: DispatchQueue, port: UInt16, webDir: URL, collector: Collector, allowedPeers: Set<String> = []) {
+        self.allowedPeers = allowedPeers
         self.queue = queue
         self.port = port
         self.webDir = webDir
@@ -70,9 +80,87 @@ final class Server {
         }
         l.start(queue: queue)
         listener = l
+        if !allowedPeers.isEmpty {
+            bindTailscale()
+            // Tailscale may come up after us (at login) or change address: check every 30 seconds.
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + 30, repeating: .seconds(30))
+            t.setEventHandler { [weak self] in self?.bindTailscale() }
+            t.resume()
+            retryTimer = t
+        }
+    }
+
+    private var retryTimer: DispatchSourceTimer?
+
+    /// This Mac's Tailscale IPv4 address (100.64.0.0/10 on a utun interface), if Tailscale is up.
+    static func findTailscaleIP() -> String? {
+        var ifap: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifap) == 0, let first = ifap else { return nil }
+        defer { freeifaddrs(ifap) }
+        var cur: UnsafeMutablePointer<ifaddrs>? = first
+        while let ifa = cur {
+            defer { cur = ifa.pointee.ifa_next }
+            guard let sa = ifa.pointee.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET),
+                  String(cString: ifa.pointee.ifa_name).hasPrefix("utun") else { continue }
+            let addr = sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            let b = withUnsafeBytes(of: addr) { Array($0) }
+            if b[0] == 100 && (b[1] & 0xC0) == 64 { return "\(b[0]).\(b[1]).\(b[2]).\(b[3])" }
+        }
+        return nil
+    }
+
+    private func bindTailscale() {
+        let ip = Server.findTailscaleIP()
+        if ip == tailscaleIP, tailscaleListener != nil { return }
+        tailscaleListener?.cancel()
+        tailscaleListener = nil
+        tailscaleIP = ip
+        guard let ip = ip else { return }
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
+        params.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(ip), port: NWEndpoint.Port(rawValue: port)!)
+        guard let l = try? NWListener(using: params) else { return }
+        l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
+        l.stateUpdateHandler = { [weak self, port, peers = allowedPeers] state in
+            switch state {
+            case .ready:
+                logLine("also listening on http://\(ip):\(port) for \(peers.sorted().joined(separator: ", "))")
+            case .failed(let err):
+                logLine("tailscale listener failed: \(err); retrying in 30 s")
+                self?.tailscaleListener = nil
+            default: break
+            }
+        }
+        l.start(queue: queue)
+        tailscaleListener = l
+    }
+
+    /// Loopback always; otherwise only an allowed Tailscale peer.
+    private func peerAllowed(_ conn: NWConnection) -> Bool {
+        guard case let .hostPort(host, _) = conn.endpoint else { return false }
+        var h = "\(host)"
+        if let pct = h.firstIndex(of: "%") { h = String(h[..<pct]) }
+        if h == "127.0.0.1" || h == "::1" { return true }
+        return allowedPeers.contains(h)
+    }
+
+    /// Host header check (protects against DNS rebinding): this Mac's own names only.
+    private func hostAllowed(_ host: String) -> Bool {
+        if allowedHosts.contains(host) { return true }
+        guard !allowedPeers.isEmpty else { return false }
+        let name = host.hasSuffix(":\(port)") ? String(host.dropLast(":\(port)".count)) : host
+        if let ip = tailscaleIP, name == ip { return true }
+        if name == shortName { return true }
+        return name.hasPrefix(shortName + ".") && name.hasSuffix(".ts.net")
     }
 
     private func accept(_ conn: NWConnection) {
+        guard peerAllowed(conn) else {
+            logLine("refused connection from \(conn.endpoint)")
+            conn.cancel()
+            return
+        }
         let c = Client(conn: conn)
         conn.stateUpdateHandler = { state in
             switch state {
@@ -119,7 +207,7 @@ final class Server {
         // Refuse requests addressed to any other host name (protects against DNS rebinding).
         let host = lines.dropFirst().first { $0.lowercased().hasPrefix("host:") }
             .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
-        guard allowedHosts.contains(host) else {
+        guard hostAllowed(host) else {
             return respond(c, status: "403 Forbidden", type: "text/plain", body: Data("forbidden host".utf8))
         }
         guard method == "GET" || method == "HEAD" else {

@@ -7,7 +7,7 @@ are rolled up by what started them (a Claude Code session, Docker, an app, a dev
 group opens to show its members. Every list sorts by CPU, memory or GPU.
 
 A small Swift collector samples the machine once a second and serves the page on
-**http://127.0.0.1:4777**. The page is only reachable from this Mac.
+**http://127.0.0.1:4777**, and over Tailscale to the devices listed in `remote-peers.conf`.
 
 ## Open it
 
@@ -18,6 +18,17 @@ scripts/start.sh        # builds if needed, starts in the background, prints the
 Open http://127.0.0.1:4777 in Safari. To make it behave like its own app: File > Add to Dock.
 
 Keyboard: `/` jumps to the filter, `Esc` clears it.
+
+### From the home MacBook
+
+Open **http://sindres-mac-mini:4777** (Tailscale must be on). Add to Dock works there too.
+
+The collector also listens on the Mac mini's Tailscale address (100.98.53.125), never on the home
+network or the internet, and accepts connections only from the Tailscale IPs in
+`remote-peers.conf` (now: the home MacBook). Tailscale authenticates those addresses, so other
+devices on the tailnet, including ones owned by other people, are refused. To add the work
+MacBook, uncomment its line and restart; to make the page local only again, empty the file.
+If Tailscale starts after the collector, it binds within 30 seconds.
 
 ## Start, stop, start at login
 
@@ -132,6 +143,7 @@ The rules live in `assignGroups` in `Sources/Processes.swift`.
   history, JSON), `Server.swift` (HTTP and server-sent events), `main.swift`.
 - `web/` the page: `index.html`, `style.css`, `app.js`, icon and manifest. No build step, no dependencies.
 - `scripts/` build, start, stop, launch agent, cross-check.
+- `remote-peers.conf` the Tailscale devices allowed to open the page remotely.
 
 HTTP endpoints: `/` the page, `/events` the live stream (a `hello` event with history, then a
 `frame` every second), `/api/snapshot` the latest frame as JSON, `/api/health`.
