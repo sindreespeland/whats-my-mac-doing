@@ -7,23 +7,6 @@
 const HIST = 300;
 const GROUP_LIMIT = 15;
 
-// Wallpaper mode (/wall): the same page with no controls. It cycles through CPU, memory, GPU and
-// chip heat every ten seconds, ranking the list by each in turn. The wallpaper app passes where
-// the menu bar and Dock are (?t=&r=&b=&l= in points) so nothing hides behind them.
-const WALL = location.pathname === '/wall';
-const ROTATION = ['cpu', 'mem', 'gpu', 'heat'];
-const CAPTION = { cpu: 'Most CPU', mem: 'Most memory', gpu: 'Most GPU', heat: 'Heating it most' };
-if (WALL) {
-  document.body.classList.add('wall');
-  const q = new URLSearchParams(location.search);
-  // The wallpaper app calls setInsets() when the Dock or menu bar changes size, without reloading.
-  const applyInsets = (t, r, b, l) => {
-    const root = document.documentElement.style;
-    [['top', t], ['right', r], ['bottom', b], ['left', l]].forEach(([k, v]) => root.setProperty(`--inset-${k}`, `${Math.max(0, +v || 0)}px`));
-  };
-  window.setInsets = (t, r, b, l) => { applyInsets(t, r, b, l); if (state.model) render(); };
-  applyInsets(q.get('t'), q.get('r'), q.get('b'), q.get('l'));
-}
 const $ = (s) => document.querySelector(s);
 const css = getComputedStyle(document.documentElement);
 const COLORS = Object.fromEntries(['cpu', 'mem', 'gpu', 'heat', 'amber', 'dim'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
@@ -511,13 +494,6 @@ function fillProc(el, p, maxes, flat) {
   fillNum(r.gpu, pctText(p.gpu), p.gpu >= 50 ? 'hot' : '', p.gpu / maxes.gpu, '');
 }
 
-/** How many rows fit in the list without scrolling (wallpaper mode). */
-function wallRows() {
-  const box = $('#rows');
-  const row = box.querySelector('.row')?.getBoundingClientRect().height || 40;
-  return Math.max(3, Math.floor(box.clientHeight / row));
-}
-
 function render() {
   const model = state.model;
   const box = $('#rows');
@@ -545,12 +521,12 @@ function render() {
     }
     for (const g of groups) g._sort = sortValue(g, key);
     groups.sort((a, b) => compare(a, b, key, 'title'));
-    const showAll = !WALL && (q || state.expanded.has('*all'));
-    const shown = showAll ? groups : groups.slice(0, WALL ? wallRows() : GROUP_LIMIT);
+    const showAll = q || state.expanded.has('*all');
+    const shown = showAll ? groups : groups.slice(0, GROUP_LIMIT);
     shown.forEach(grow);
     for (const g of shown) {
       descs.push({ key: `g:${g.id}`, type: 'group', g });
-      g._open = !WALL && g.members.length > 1 && (state.expanded.has(g.id) || hits.has(g.id));
+      g._open = g.members.length > 1 && (state.expanded.has(g.id) || hits.has(g.id));
       if (!g._open) continue;
       const ms = g.members.slice();
       for (const p of ms) p._sort = sortValue(p, key);
@@ -559,7 +535,7 @@ function render() {
       for (const p of ms.slice(0, limit)) descs.push({ key: `m:${g.id}:${p.pid}`, type: 'member', p });
       if (ms.length > limit) descs.push({ key: `more:${g.id}`, type: 'more', id: `${g.id}:all`, text: `Show all ${ms.length}` });
     }
-    if (!WALL && !q && groups.length > GROUP_LIMIT) {
+    if (!q && groups.length > GROUP_LIMIT) {
       descs.push({ key: 'more:*', type: 'more', id: '*all', text: showAll ? 'Show fewer' : `Show all ${groups.length}` });
     }
   } else {
@@ -660,10 +636,6 @@ function markSort() {
   sortButtons.forEach((b) => (b.dataset.sort === state.sort ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort')));
   pickPanels.forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.pick === state.sort)));
   $('.procs').dataset.sort = state.sort;
-  if (WALL) {
-    $('#cap').textContent = CAPTION[state.sort];
-    document.querySelectorAll('.dots i').forEach((d) => d.classList.toggle('on', d.dataset.step === state.sort));
-  }
 }
 /** Rank the list by one measure, most to least. */
 function setSort(key) {
@@ -683,23 +655,6 @@ pickPanels.forEach((p) => {
   p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
 });
 markSort();
-if (WALL) {
-  let step = 0;
-  setInterval(() => {
-    if (document.hidden) return;
-    step = (step + 1) % ROTATION.length;
-    setSort(ROTATION[step]);
-  }, 10000);
-  // Pick up design changes by itself: reload when the page's files change on disk.
-  let version = null;
-  setInterval(async () => {
-    try {
-      const v = await (await fetch('/api/version', { cache: 'no-store' })).text();
-      if (version && v !== version) location.reload();
-      version = v;
-    } catch { /* collector restarting */ }
-  }, 15000);
-}
 $('#filter').addEventListener('input', (e) => { state.filter = e.target.value; render(); });
 $('#rows').addEventListener('click', (e) => {
   const btn = e.target.closest('button');

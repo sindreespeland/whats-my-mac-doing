@@ -127,9 +127,8 @@ rebuilds its windows only when the screens themselves change. It also keeps draw
 (WebKit would otherwise pause a covered page and redraw it late, which shows as a flash). It tells the page where the menu bar and Dock
 are on each screen (`?t=&r=&b=&l=`), so nothing hides behind them.
 
-Wallpaper mode drops the controls and cycles every ten seconds through CPU, memory, GPU and chip
-heat, lighting up that panel and ranking the list by it ("Heating it most" ranks by share of CPU
-plus share of GPU). The layout is a centered console: the four panels in one column with the list beside it, both
-capped in width so they never stretch across the screen, on a MacBook and a super-ultrawide alike. There are no
-animations or transitions: measured on this Mac, the wallpaper and its WebKit helpers use about 3%
-of one core. Open pages reload by themselves when the files in `web/` change.
+The wallpaper page (`/wall`, files `web/wall.*`) is a calm, centered scene: four thin round gauges
+for CPU, memory, GPU and chip temperature. Every ten seconds the next one is brought into focus,
+with a slim five-minute graph and its top five below ("Heating it most" ranks by share of CPU plus
+share of GPU). It has no boxes, animations or transitions and redraws once a second; measured on
+this Mac, the wallpaper and its WebKit helpers use about 3% of one core. Open pages reload by themselves when the files in `web/` change.

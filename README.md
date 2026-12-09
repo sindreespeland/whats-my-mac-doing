@@ -9,7 +9,7 @@ Your Mac is warm. The fan is humming. Activity Monitor shrugs.
 - **The culprits, grouped the way you think:** each Claude Code session, Docker and its VM, every app with all its helpers, every dev server with its children. Open a group to see its members.
 - **Click a gauge** (Chip too) to rank everything from worst to least.
 - **A straight answer on heat:** *Normal*, *Warm* or *Hot*, taken from macOS itself, plus what's causing it.
-- **A live wallpaper:** the dashboard as your desktop background, cycling through CPU, memory, GPU and heat every ten seconds. It fits a MacBook screen and a super-ultrawide alike.
+- **A live wallpaper:** four quiet round gauges in the middle of your desktop. Every ten seconds the next one lights up (CPU, memory, GPU, chip) with its graph and top five. Fits a MacBook and a super-ultrawide alike.
 
 It costs about 1% of one core, needs no admin rights, and nothing leaves your Mac unless you let it.
 

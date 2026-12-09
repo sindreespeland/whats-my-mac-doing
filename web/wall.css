@@ -1,0 +1,52 @@
+/* The live wallpaper ("Moons"): four thin round gauges, the one in focus bright, a slim graph and a
+   short ranked list below. No boxes, no borders, no animations or transitions: it redraws once a
+   second and costs almost nothing behind your windows. */
+:root {
+  --void: #02060A;
+  --cpu: #5FE3FF; --mem: #93B9FF; --gpu: #7CFFD6; --heat: #CFE4FF;
+  --text: #D6F3FF; --steel: #6F97AA; --dim: #33505F; --amber: #FFB648;
+  --f: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: radial-gradient(60vmax 60vmax at 50% 50%, rgba(30, 100, 140, 0.16), transparent 60%), var(--void);
+  color: var(--text); font-family: var(--f); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; cursor: none; user-select: none;
+}
+/* the visible area, clear of menu bar and Dock */
+.stage {
+  position: fixed;
+  top: var(--inset-top, 0px); right: var(--inset-right, 0px); bottom: var(--inset-bottom, 0px); left: var(--inset-left, 0px);
+  display: grid; place-items: center;
+}
+.moons { display: flex; }
+
+/* shared: the floating top list */
+.top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.top li { display: flex; justify-content: space-between; align-items: baseline; gap: 2.4em; }
+.top .n { color: var(--text); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 300; }
+.top .v { color: var(--c); font-weight: 300; }
+.top li:first-child .n { opacity: 1; }
+
+/* ---------- Moons ---------- */
+.moons { --m: min(17vh, 13vw, 190px); flex-direction: column; align-items: center; gap: calc(var(--m) * 0.22); }
+.moon-row { display: flex; gap: calc(var(--m) * 0.42); align-items: center; position: relative; }
+
+.moon { position: relative; width: var(--m); height: var(--m); opacity: 0.45; }
+.moon.on { opacity: 1; }
+.moon svg { width: 100%; height: 100%; overflow: visible; }
+.moon .track { fill: none; stroke-opacity: 0.12; }
+.moon .arc { fill: none; stroke-linecap: round; }
+.moon .halo { fill: none; stroke-linecap: round; stroke-opacity: 0; }
+.moon.on .halo { stroke-opacity: 0.22; }
+.moon .mv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.moon .mv b { font-size: calc(var(--m) * 0.26); font-weight: 200; font-stretch: 120%; line-height: 1; }
+.moon .mv b small { font-size: 0.42em; color: var(--steel); }
+.moon .mv > span { margin-top: calc(var(--m) * 0.05); font-size: calc(var(--m) * 0.075); letter-spacing: 0.2em; color: var(--c); }
+.moon-graph { width: calc(var(--m) * 3.4); height: calc(var(--m) * 0.42); }
+.moon-cap { font-size: clamp(12px, calc(var(--m) * 0.085), 16px); letter-spacing: 0.22em; color: var(--c); margin-bottom: calc(var(--m) * -0.08); }
+.moons .top { width: calc(var(--m) * 3); gap: calc(var(--m) * 0.07); font-size: clamp(12px, calc(var(--m) * 0.088), 17px); }
+
+body.offline .moons { opacity: 0.35; }
