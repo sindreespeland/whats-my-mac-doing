@@ -124,9 +124,9 @@ every screen and every Space. It ignores clicks, has no Dock icon, reloads after
 every 10 seconds if the collector is not answering. It tells the page where the menu bar and Dock
 are on each screen (`?t=&r=&b=&l=`), so nothing hides behind them.
 
-Wallpaper mode drops the controls and cycles every two seconds through CPU, memory, GPU and chip
+Wallpaper mode drops the controls and cycles every ten seconds through CPU, memory, GPU and chip
 heat, lighting up that panel and ranking the list by it ("Heating it most" ranks by share of CPU
-plus share of GPU). On screens wider than 21:9 the four panels sit in a 2×2 grid with the right side
-left clear for desktop icons; on ordinary screens they stack beside the list. There are no
+plus share of GPU). The layout is a centered console: the four panels in one column with the list beside it, both
+capped in width so they never stretch across the screen, on a MacBook and a super-ultrawide alike. There are no
 animations or transitions: measured on this Mac, the wallpaper and its WebKit helpers use about 4%
 of one core. Open pages reload by themselves when the files in `web/` change.

@@ -9,7 +9,7 @@ Your Mac is warm. The fan is humming. Activity Monitor shrugs.
 - **The culprits, grouped the way you think:** each Claude Code session, Docker and its VM, every app with all its helpers, every dev server with its children. Open a group to see its members.
 - **Click a gauge** (Chip too) to rank everything from worst to least.
 - **A straight answer on heat:** *Normal*, *Warm* or *Hot*, taken from macOS itself, plus what's causing it.
-- **A live wallpaper:** the dashboard as your desktop background, cycling through CPU, memory, GPU and heat every two seconds. It fits a MacBook screen and a super-ultrawide alike.
+- **A live wallpaper:** the dashboard as your desktop background, cycling through CPU, memory, GPU and heat every ten seconds. It fits a MacBook screen and a super-ultrawide alike.
 
 It costs about 1% of one core, needs no admin rights, and nothing leaves your Mac unless you let it.
 
@@ -20,6 +20,8 @@ git clone https://github.com/sindreespeland/whats-my-mac-doing.git
 cd whats-my-mac-doing
 scripts/install.sh
 ```
+
+Or just ask your coding agent to *install whats-my-mac-doing*; the repo tells it how.
 
 That's it. The dashboard is at **http://127.0.0.1:4777** (in Safari, File → Add to Dock turns it into an app), and your desktop is now live. Both start by themselves at every login. No admin password needed. If Apple's developer tools are missing, macOS offers to install them; run the script again afterwards.
 

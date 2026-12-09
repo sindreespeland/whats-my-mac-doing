@@ -8,7 +8,7 @@ const HIST = 300;
 const GROUP_LIMIT = 15;
 
 // Wallpaper mode (/wall): the same page with no controls. It cycles through CPU, memory, GPU and
-// chip heat every two seconds, ranking the list by each in turn. The wallpaper app passes where
+// chip heat every ten seconds, ranking the list by each in turn. The wallpaper app passes where
 // the menu bar and Dock are (?t=&r=&b=&l= in points) so nothing hides behind them.
 const WALL = location.pathname === '/wall';
 const ROTATION = ['cpu', 'mem', 'gpu', 'heat'];
@@ -685,7 +685,7 @@ if (WALL) {
     if (document.hidden) return;
     step = (step + 1) % ROTATION.length;
     setSort(ROTATION[step]);
-  }, 2000);
+  }, 10000);
   // Pick up design changes by itself: reload when the page's files change on disk.
   let version = null;
   setInterval(async () => {
