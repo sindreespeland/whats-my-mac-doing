@@ -32,7 +32,7 @@
 
 <main class="layout">
   <section class="instruments" aria-label="System totals">
-    <article class="inst" style="--c: var(--cpu)">
+    <article class="inst pick" style="--c: var(--cpu)" data-pick="cpu" role="button" tabindex="0" aria-pressed="false" title="Show what is using the most CPU">
       <div class="gauge" data-gauge="cpu"></div>
       <div class="inst-body">
         <div class="graph-box"><canvas class="graph" data-graph="cpu" role="img" aria-label="CPU over the last five minutes"></canvas></div>
@@ -40,7 +40,7 @@
       </div>
     </article>
 
-    <article class="inst" style="--c: var(--mem)">
+    <article class="inst pick" style="--c: var(--mem)" data-pick="mem" role="button" tabindex="0" aria-pressed="false" title="Show what is using the most memory">
       <div class="gauge" data-gauge="mem"></div>
       <div class="inst-body">
         <div class="graph-box"><canvas class="graph" data-graph="mem" role="img" aria-label="Memory over the last five minutes"></canvas></div>
@@ -48,7 +48,7 @@
       </div>
     </article>
 
-    <article class="inst" style="--c: var(--gpu)">
+    <article class="inst pick" style="--c: var(--gpu)" data-pick="gpu" role="button" tabindex="0" aria-pressed="false" title="Show what is using the most GPU">
       <div class="gauge" data-gauge="gpu"></div>
       <div class="inst-body">
         <div class="graph-box"><canvas class="graph" data-graph="gpu" role="img" aria-label="GPU over the last five minutes"></canvas></div>

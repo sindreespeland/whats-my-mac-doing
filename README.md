@@ -17,7 +17,9 @@ scripts/start.sh        # builds if needed, starts in the background, prints the
 
 Open http://127.0.0.1:4777 in Safari. To make it behave like its own app: File > Add to Dock.
 
-Keyboard: `/` jumps to the filter, `Esc` clears it.
+Click the CPU, Memory or GPU panel to rank the list by it, most to least (the column headers do
+the same). CPU and GPU numbers in the list are smoothed over about three seconds so the ranking
+holds still long enough to read. Keyboard: `/` jumps to the filter, `Esc` clears it.
 
 ### From the home MacBook
 

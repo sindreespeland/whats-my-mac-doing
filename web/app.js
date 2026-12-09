@@ -18,7 +18,7 @@ const state = {
   sort: 'cpu',
   filter: '',
   expanded: new Set(),
-  ema: new Map(),         // smoothed sort keys, so rows don't jump around every second
+  ema: new Map(),         // smoothed CPU/GPU per group and process (about three seconds)
   lastArrival: 0,
   lastFrameAt: 0,
   rows: new Map(),        // key -> row element
@@ -357,15 +357,23 @@ function buildModel(f) {
   }
   const live = groups.filter((g) => g.members.length);
   for (const g of live) Object.assign(g, present(g, byId));
+
+  // CPU and GPU swing a lot from one second to the next. Show and rank by a value smoothed over
+  // about three seconds, so the list reads steadily and what you see is always in order.
+  const next = new Map();
+  const smooth = (key, v) => {
+    if (v < 0) return v;
+    const prev = state.ema.get(key);
+    const out = prev == null ? v : prev * 0.55 + v * 0.45;
+    next.set(key, out);
+    return out;
+  };
+  for (const g of live) { g.cpu = smooth(`g:${g.id}:cpu`, g.cpu); g.gpu = smooth(`g:${g.id}:gpu`, g.gpu); }
+  for (const p of procs) { p.cpu = smooth(`p:${p.pid}:cpu`, p.cpu); p.gpu = smooth(`p:${p.pid}:gpu`, p.gpu); }
+  state.ema = next;
   return { groups: live, procs };
 }
 
-function smooth(key, v) {
-  const prev = state.ema.get(key);
-  const next = prev == null ? v : prev * 0.55 + v * 0.45;
-  state.ema.set(key, next);
-  return next;
-}
 const sortValue = (x, key) => (x[key] < 0 ? -1 : x[key]);
 // Ties (most things sit at 0% GPU) fall back to the other measures, then the name.
 const TIEBREAK = { cpu: ['mem', 'gpu'], mem: ['cpu', 'gpu'], gpu: ['cpu', 'mem'] };
@@ -489,7 +497,7 @@ function render() {
         return own || memberHit;
       });
     }
-    for (const g of groups) g._sort = smooth(`g:${g.id}:${key}`, sortValue(g, key));
+    for (const g of groups) g._sort = sortValue(g, key);
     groups.sort((a, b) => compare(a, b, key, 'title'));
     const showAll = q || state.expanded.has('*all');
     const shown = showAll ? groups : groups.slice(0, GROUP_LIMIT);
@@ -499,7 +507,7 @@ function render() {
       g._open = g.members.length > 1 && (state.expanded.has(g.id) || hits.has(g.id));
       if (!g._open) continue;
       const ms = g.members.slice();
-      for (const p of ms) p._sort = smooth(`p:${p.pid}:${key}`, sortValue(p, key));
+      for (const p of ms) p._sort = sortValue(p, key);
       ms.sort((a, b) => compare(a, b, key, 'name'));
       const limit = state.expanded.has(`${g.id}:all`) ? ms.length : 25;
       for (const p of ms.slice(0, limit)) descs.push({ key: `m:${g.id}:${p.pid}`, type: 'member', p });
@@ -510,7 +518,7 @@ function render() {
     }
   } else {
     let procs = q ? model.procs.filter((p) => matches(p, q)) : model.procs;
-    for (const p of procs) p._sort = smooth(`p:${p.pid}:${key}`, sortValue(p, key));
+    for (const p of procs) p._sort = sortValue(p, key);
     procs = procs.slice().sort((a, b) => compare(a, b, key, 'name'));
     const all = q || state.expanded.has('*allp');
     const shown = all ? procs : procs.slice(0, 40);
@@ -601,13 +609,29 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
   render();
 }));
 const sortButtons = document.querySelectorAll('[data-sort]');
-const markSort = () => sortButtons.forEach((b) => (b.dataset.sort === state.sort ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort')));
-sortButtons.forEach((b) => b.addEventListener('click', () => {
-  state.sort = b.dataset.sort;
-  state.ema.clear();   // re-rank immediately on a new sort key
+const pickPanels = document.querySelectorAll('[data-pick]');
+function markSort() {
+  sortButtons.forEach((b) => (b.dataset.sort === state.sort ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort')));
+  pickPanels.forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.pick === state.sort)));
+  $('.procs').dataset.sort = state.sort;
+}
+/** Rank the list by one measure, most to least. */
+function setSort(key) {
+  state.sort = key;
   markSort();
   render();
-}));
+}
+sortButtons.forEach((b) => b.addEventListener('click', () => setSort(b.dataset.sort)));
+pickPanels.forEach((p) => {
+  const pick = () => {
+    setSort(p.dataset.pick);
+    // In a narrow window the list sits below the panels: bring it into view.
+    const list = $('.procs');
+    if (list.getBoundingClientRect().top > innerHeight * 0.6) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  p.addEventListener('click', pick);
+  p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+});
 markSort();
 $('#filter').addEventListener('input', (e) => { state.filter = e.target.value; render(); });
 $('#rows').addEventListener('click', (e) => {
