@@ -55,7 +55,7 @@
         <p class="line" id="gpu-line"></p>
       </div>
     </article>
-    <article class="inst" style="--c: var(--heat)">
+    <article class="inst pick" style="--c: var(--heat)" data-pick="heat" role="button" tabindex="0" aria-pressed="false" title="Show what is heating it most">
       <div class="gauge" data-gauge="heat"></div>
       <div class="inst-body">
         <div class="graph-box"><canvas class="graph" data-graph="heat" role="img" aria-label="Chip temperature over the last five minutes"></canvas></div>
@@ -66,6 +66,7 @@
 
   <section class="procs" aria-label="What is using the machine">
     <div class="procs-head">
+      <div class="wall-cap" aria-hidden="true"><span id="cap"></span><span class="dots"><i data-step="cpu"></i><i data-step="mem"></i><i data-step="gpu"></i><i data-step="heat"></i></span></div>
       <div class="seg" role="group" aria-label="View">
         <button type="button" data-view="groups" aria-pressed="true">Grouped</button>
         <button type="button" data-view="flat" aria-pressed="false">All</button>

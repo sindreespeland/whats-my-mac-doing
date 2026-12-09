@@ -227,7 +227,7 @@ final class Server {
             // Newest modification time of the page's files: open pages reload when it changes.
             respond(c, status: "200 OK", type: "text/plain", body: Data(webVersion().utf8))
         case "/wall":
-            serveStatic(c, path: "/wall.html")
+            serveStatic(c, path: "/index.html")   // the page switches to wallpaper mode itself
         case "/api/health":
             let body = "{\"ok\":true,\"clients\":\(collector.clientCount),\"live\":\(collector.live)}"
             respond(c, status: "200 OK", type: "application/json", body: Data(body.utf8))

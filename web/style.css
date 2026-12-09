@@ -136,6 +136,8 @@ h1 { margin: 0; font-size: 15px; font-weight: 300; letter-spacing: 0.04em; font-
 .procs { display: flex; flex-direction: column; min-width: 0; --c: var(--sc); --sc: var(--cpu); }
 .procs[data-sort="mem"] { --sc: var(--mem); }
 .procs[data-sort="gpu"] { --sc: var(--gpu); }
+.procs[data-sort="heat"] { --sc: var(--heat); }
+.wall-cap { display: none; }
 .procs-head { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .seg { display: inline-flex; border: 1px solid var(--line-strong); flex: none; }
 .seg button, .th { font: inherit; color: var(--steel); background: transparent; border: 0; cursor: pointer; padding: 5px 12px; font-stretch: 92%; }
@@ -206,4 +208,46 @@ button.nm:disabled { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .g-arc, .g-glow, .core i, .num .meter, .chev { transition: none; }
+}
+
+/* ---------- Wallpaper mode (/wall) ----------
+   No controls, no transitions, no scrolling. It fits whatever screen it is on and keeps clear of
+   the menu bar and Dock (the wallpaper app passes their size as --inset-*). */
+body.wall { cursor: none; overflow: hidden; }
+body.wall *, body.wall *::before, body.wall *::after { transition: none !important; animation: none !important; }
+body.wall .topbar, body.wall .seg, body.wall .filter, body.wall .offline { display: none; }
+body.wall .layout {
+  height: 100vh;
+  padding: calc(var(--inset-top, 0px) + var(--gap) * 1.5) calc(var(--inset-right, 0px) + var(--gap) * 1.5)
+           calc(var(--inset-bottom, 0px) + var(--gap) * 1.5) calc(var(--inset-left, 0px) + var(--gap) * 1.5);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+}
+body.wall .instruments { overflow: hidden; min-height: 0; }
+body.wall .procs { min-height: 0; }
+body.wall .rows { overflow: hidden; }
+body.wall .inst { min-height: 0; }
+body.wall .gauge { container-type: inline-size; width: clamp(96px, 17vh, 230px); }
+body.wall .g-val { font-size: 26cqw; }
+body.wall .g-lab { font-size: max(10px, 7.5cqw); }
+body.wall .graph-box { height: clamp(48px, 10vh, 150px); }
+body.wall .wall-cap { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 2px 0; }
+body.wall #cap { color: var(--sc); font-size: clamp(14px, 2vh, 22px); letter-spacing: 0.06em; font-stretch: 110%; }
+body.wall .dots { display: flex; gap: 8px; }
+body.wall .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(95, 227, 255, 0.15); }
+body.wall .dots i.on { background: var(--sc); box-shadow: 0 0 8px var(--sc); }
+body.wall .row { height: clamp(32px, 4.2vh, 48px); }
+body.wall .nm-label, body.wall .num { font-size: clamp(13px, 1.6vh, 18px); }
+body.wall .line { font-size: clamp(12px, 1.4vh, 16px); }
+
+/* Super-ultrawide screens: the four instruments in a 2×2 grid, the list beside them, and the
+   right side left clear for desktop icons. */
+@media (min-aspect-ratio: 21/9) {
+  body.wall .layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.55fr); }
+  body.wall .instruments { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+  body.wall .gauge { width: clamp(120px, 24vh, 300px); }
+  body.wall .graph-box { height: clamp(60px, 16vh, 220px); }
+}
+/* Small or narrow screens: stack everything. */
+@media (max-width: 900px) {
+  body.wall .layout { grid-template-columns: 1fr; }
 }

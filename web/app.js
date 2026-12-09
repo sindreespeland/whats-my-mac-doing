@@ -6,6 +6,20 @@
 
 const HIST = 300;
 const GROUP_LIMIT = 15;
+
+// Wallpaper mode (/wall): the same page with no controls. It cycles through CPU, memory, GPU and
+// chip heat every two seconds, ranking the list by each in turn. The wallpaper app passes where
+// the menu bar and Dock are (?t=&r=&b=&l= in points) so nothing hides behind them.
+const WALL = location.pathname === '/wall';
+const ROTATION = ['cpu', 'mem', 'gpu', 'heat'];
+const CAPTION = { cpu: 'Most CPU', mem: 'Most memory', gpu: 'Most GPU', heat: 'Heating it most' };
+if (WALL) {
+  document.body.classList.add('wall');
+  const q = new URLSearchParams(location.search);
+  for (const [k, v] of [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']]) {
+    document.documentElement.style.setProperty(`--inset-${v}`, `${Math.max(0, parseFloat(q.get(k)) || 0)}px`);
+  }
+}
 const $ = (s) => document.querySelector(s);
 const css = getComputedStyle(document.documentElement);
 const COLORS = Object.fromEntries(['cpu', 'mem', 'gpu', 'heat', 'amber', 'dim'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
@@ -385,9 +399,12 @@ function buildModel(f) {
   return { groups: live, procs };
 }
 
-const sortValue = (x, key) => (x[key] < 0 ? -1 : x[key]);
+const sortValue = (x, key) => {
+  if (key === 'heat') return Math.max(0, x.cpu) / (state.info?.ncpu || 1) + Math.max(0, x.gpu);
+  return x[key] < 0 ? -1 : x[key];
+};
 // Ties (most things sit at 0% GPU) fall back to the other measures, then the name.
-const TIEBREAK = { cpu: ['mem', 'gpu'], mem: ['cpu', 'gpu'], gpu: ['cpu', 'mem'] };
+const TIEBREAK = { cpu: ['mem', 'gpu'], mem: ['cpu', 'gpu'], gpu: ['cpu', 'mem'], heat: ['gpu', 'cpu'] };
 function compare(a, b, key, nameKey) {
   const d = b._sort - a._sort;
   if (Math.abs(d) > 0.05) return d;
@@ -440,7 +457,7 @@ function fillNum(cell, text, cls, frac, tip, sub = '') {
   }
   if (cell._sub.textContent !== sub) cell._sub.textContent = sub;
   if (cell._text.data !== text) cell._text.data = text;
-  const sorted = cell.dataset.k === state.sort && frac > 0.05;
+  const sorted = (cell.dataset.k === state.sort || (state.sort === 'heat' && cell.dataset.k !== 'mem')) && frac > 0.05;
   if (sorted) {
     if (!cell._meter) { cell._meter = document.createElement('i'); cell._meter.className = 'meter'; }
     if (cell._meter.parentNode !== cell) cell.appendChild(cell._meter);
@@ -490,6 +507,13 @@ function fillProc(el, p, maxes, flat) {
   fillNum(r.gpu, pctText(p.gpu), p.gpu >= 50 ? 'hot' : '', p.gpu / maxes.gpu, '');
 }
 
+/** How many rows fit in the list without scrolling (wallpaper mode). */
+function wallRows() {
+  const box = $('#rows');
+  const row = box.querySelector('.row')?.getBoundingClientRect().height || 40;
+  return Math.max(3, Math.floor(box.clientHeight / row));
+}
+
 function render() {
   const model = state.model;
   const box = $('#rows');
@@ -517,12 +541,12 @@ function render() {
     }
     for (const g of groups) g._sort = sortValue(g, key);
     groups.sort((a, b) => compare(a, b, key, 'title'));
-    const showAll = q || state.expanded.has('*all');
-    const shown = showAll ? groups : groups.slice(0, GROUP_LIMIT);
+    const showAll = !WALL && (q || state.expanded.has('*all'));
+    const shown = showAll ? groups : groups.slice(0, WALL ? wallRows() : GROUP_LIMIT);
     shown.forEach(grow);
     for (const g of shown) {
       descs.push({ key: `g:${g.id}`, type: 'group', g });
-      g._open = g.members.length > 1 && (state.expanded.has(g.id) || hits.has(g.id));
+      g._open = !WALL && g.members.length > 1 && (state.expanded.has(g.id) || hits.has(g.id));
       if (!g._open) continue;
       const ms = g.members.slice();
       for (const p of ms) p._sort = sortValue(p, key);
@@ -531,7 +555,7 @@ function render() {
       for (const p of ms.slice(0, limit)) descs.push({ key: `m:${g.id}:${p.pid}`, type: 'member', p });
       if (ms.length > limit) descs.push({ key: `more:${g.id}`, type: 'more', id: `${g.id}:all`, text: `Show all ${ms.length}` });
     }
-    if (!q && groups.length > GROUP_LIMIT) {
+    if (!WALL && !q && groups.length > GROUP_LIMIT) {
       descs.push({ key: 'more:*', type: 'more', id: '*all', text: showAll ? 'Show fewer' : `Show all ${groups.length}` });
     }
   } else {
@@ -632,6 +656,10 @@ function markSort() {
   sortButtons.forEach((b) => (b.dataset.sort === state.sort ? b.setAttribute('aria-sort', 'descending') : b.removeAttribute('aria-sort')));
   pickPanels.forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.pick === state.sort)));
   $('.procs').dataset.sort = state.sort;
+  if (WALL) {
+    $('#cap').textContent = CAPTION[state.sort];
+    document.querySelectorAll('.dots i').forEach((d) => d.classList.toggle('on', d.dataset.step === state.sort));
+  }
 }
 /** Rank the list by one measure, most to least. */
 function setSort(key) {
@@ -651,6 +679,23 @@ pickPanels.forEach((p) => {
   p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
 });
 markSort();
+if (WALL) {
+  let step = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    step = (step + 1) % ROTATION.length;
+    setSort(ROTATION[step]);
+  }, 2000);
+  // Pick up design changes by itself: reload when the page's files change on disk.
+  let version = null;
+  setInterval(async () => {
+    try {
+      const v = await (await fetch('/api/version', { cache: 'no-store' })).text();
+      if (version && v !== version) location.reload();
+      version = v;
+    } catch { /* collector restarting */ }
+  }, 15000);
+}
 $('#filter').addEventListener('input', (e) => { state.filter = e.target.value; render(); });
 $('#rows').addEventListener('click', (e) => {
   const btn = e.target.closest('button');

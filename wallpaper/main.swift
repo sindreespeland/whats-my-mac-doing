@@ -44,7 +44,7 @@ final class Wallpaper: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     @objc private func screensChanged() { build() }
 
     @objc private func reloadAll() {
-        for w in windows { (w.contentView as? WKWebView)?.load(URLRequest(url: url)) }
+        for w in windows { if let web = w.contentView as? WKWebView, let screen = w.screen { web.load(URLRequest(url: Wallpaper.pageURL(for: screen))) } }
     }
 
     private func build() {
@@ -55,20 +55,30 @@ final class Wallpaper: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             web.setValue(false, forKey: "drawsBackground")   // no white flash while loading
             web.navigationDelegate = self
             web.autoresizingMask = [.width, .height]
-            web.load(URLRequest(url: url))
+            web.load(URLRequest(url: Wallpaper.pageURL(for: screen)))
             w.contentView = web
             w.orderFront(nil)
             return w
         }
     }
 
+    /// The page URL plus where the menu bar and Dock sit on this screen, so the page keeps clear of them.
+    static func pageURL(for screen: NSScreen) -> URL {
+        let f = screen.frame, v = screen.visibleFrame
+        var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        c.queryItems = [("t", f.maxY - v.maxY), ("r", f.maxX - v.maxX), ("b", v.minY - f.minY), ("l", v.minX - f.minX)]
+            .map { URLQueryItem(name: $0.0, value: String(Int($0.1.rounded()))) }
+        return c.url!
+    }
+
     private func retry(_ web: WKWebView) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { web.load(URLRequest(url: url)) }
+        let target = web.url ?? url
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { web.load(URLRequest(url: target)) }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { retry(webView) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { retry(webView) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.load(URLRequest(url: url)) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 }
 
 let app = NSApplication.shared
