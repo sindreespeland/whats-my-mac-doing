@@ -10,13 +10,14 @@ final class History {
     var memUsed: [UInt64] = [], memCompressed: [UInt64] = [], swap: [UInt64] = []
     var pressure: [Double] = []
     var gpuUtil: [Double] = [], gpuMem: [UInt64] = []
+    var temp: [Double] = []
 
     init(capacity: Int, cores: Int) {
         self.capacity = capacity
         self.cores = Array(repeating: [], count: cores)
     }
 
-    func append(t ms: Int, cpu c: CPUSample, mem m: MemSample, gpu g: GPUTotals) {
+    func append(t ms: Int, cpu c: CPUSample, mem m: MemSample, gpu g: GPUTotals, heat h: HeatSample) {
         func push<T>(_ a: inout [T], _ v: T) {
             a.append(v)
             if a.count > capacity { a.removeFirst(a.count - capacity) }
@@ -27,6 +28,7 @@ final class History {
         push(&memUsed, m.used); push(&memCompressed, m.compressed); push(&swap, m.swapUsed)
         push(&pressure, m.pressure)
         push(&gpuUtil, g.util); push(&gpuMem, g.memUsed)
+        push(&temp, h.tempOK ? h.hottest : 0)
     }
 
     func write(_ j: inout JSON) {
@@ -53,6 +55,7 @@ final class History {
         j.raw(",\"pressure\":"); nums(pressure)
         j.raw(",\"gpuUtil\":"); nums(gpuUtil)
         j.raw(",\"gpuMem\":"); ints(gpuMem)
+        j.raw(",\"temp\":"); nums(temp)
         j.raw("}")
     }
 }
@@ -66,6 +69,7 @@ final class Collector {
     private let cpuSampler = CPUSampler()
     private let memSampler = MemSampler()
     private let gpuSampler = GPUSampler()
+    private let heatSampler = HeatSampler()
     private let procTable = ProcTable()
     private let foreign = ForeignStats()
     private let clusters = readCoreClusters()
@@ -80,6 +84,7 @@ final class Collector {
     private var lastCPU = CPUSample()
     private var lastMem = MemSample()
     private var lastGPU = GPUTotals()
+    private var lastHeat = HeatSample()
     private var lastRows: [ProcRow] = []
     private var lastGroups: [GroupMeta] = []
     private var psRuns = 0
@@ -151,7 +156,8 @@ final class Collector {
         if let c = cpuSampler.sample() { lastCPU = c }
         lastMem = memSampler.sample()
         lastGPU = gpuSampler.totals()
-        history.append(t: Int(wallSeconds() * 1000), cpu: lastCPU, mem: lastMem, gpu: lastGPU)
+        lastHeat = heatSampler.sample(nowNs: nowNs)
+        history.append(t: Int(wallSeconds() * 1000), cpu: lastCPU, mem: lastMem, gpu: lastGPU, heat: lastHeat)
 
         let wantLive = !clients.isEmpty || now < apiLeaseUntil
         if wantLive && !live { goLive() }
@@ -250,6 +256,13 @@ final class Collector {
         j.raw(",\"tiler\":"); j.num1(g.tiler)
         j.raw(",\"memUsed\":"); j.int(g.memUsed)
         j.raw(",\"memAlloc\":"); j.int(g.memAlloc)
+        let h = lastHeat
+        j.raw("},\"heat\":{\"ok\":"); j.raw(h.tempOK ? "true" : "false")
+        j.raw(",\"hottest\":"); j.num1(h.hottest)
+        j.raw(",\"average\":"); j.num1(h.average)
+        j.raw(",\"sensors\":"); j.int(h.sensors)
+        j.raw(",\"gpuWatts\":"); j.num1(h.gpuWatts)
+        j.raw(",\"state\":"); j.int(h.state)
         j.raw("},\"live\":"); j.raw(live ? "true" : "false")
         j.raw(",\"clients\":"); j.int(clients.count)
         if live {

@@ -8,7 +8,7 @@ const HIST = 300;
 const GROUP_LIMIT = 15;
 const $ = (s) => document.querySelector(s);
 const css = getComputedStyle(document.documentElement);
-const COLORS = Object.fromEntries(['cpu', 'mem', 'gpu', 'amber', 'dim'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
+const COLORS = Object.fromEntries(['cpu', 'mem', 'gpu', 'heat', 'amber', 'dim'].map((k) => [k, css.getPropertyValue(`--${k}`).trim()]));
 
 const state = {
   info: null,
@@ -73,7 +73,7 @@ function buildGauge(el, key, label) {
       <path class="g-glow" d="${arc}" fill="none" stroke-width="17" stroke-dasharray="${ARC_LEN.toFixed(2)}" stroke-dashoffset="${ARC_LEN.toFixed(2)}"/>
       <path class="g-arc" d="${arc}" fill="none" stroke-width="9" stroke-dasharray="${ARC_LEN.toFixed(2)}" stroke-dashoffset="${ARC_LEN.toFixed(2)}"/>
     </svg>
-    <div class="g-center"><div class="g-val"><span>--</span><small>%</small></div><div class="g-lab">${esc(label)}</div></div>`;
+    <div class="g-center"><div class="g-val"><span>--</span><small>${key === 'heat' ? '°C' : '%'}</small></div><div class="g-lab">${esc(label)}</div></div>`;
   gauges[key] = { el, arcs: el.querySelectorAll('.g-arc, .g-glow'), val: el.querySelector('.g-val span') };
   el.setAttribute('role', 'meter');
   el.setAttribute('aria-valuemin', '0');
@@ -81,12 +81,12 @@ function buildGauge(el, key, label) {
   el.setAttribute('aria-label', label);
 }
 
-function setGauge(key, v, level, tip) {
+function setGauge(key, v, level, tip, text) {
   const g = gauges[key];
   const clamped = Math.max(0, Math.min(100, v));
   const off = (ARC_LEN * (1 - clamped / 100)).toFixed(2);
   g.arcs.forEach((a) => { a.style.strokeDashoffset = off; });
-  g.val.textContent = v >= 99.5 ? '100' : v.toFixed(0);
+  g.val.textContent = text ?? (v >= 99.5 ? '100' : v.toFixed(0));
   g.el.classList.toggle('warn', level === 'warn');
   g.el.classList.toggle('crit', level === 'crit');
   g.el.setAttribute('aria-valuenow', clamped.toFixed(0));
@@ -105,6 +105,7 @@ function histFromHello(h, info) {
     memUsedPct: h.memUsed.slice(-HIST).map((b) => (b / total) * 100),
     memCompPct: h.memCompressed.slice(-HIST).map((b) => (b / total) * 100),
     gpuUtil: h.gpuUtil.slice(-HIST),
+    temp: (h.temp || []).slice(-HIST).map(tempPct),
   };
 }
 
@@ -115,7 +116,13 @@ function pushFrame(f) {
   pushCapped(h.memUsedPct, (f.mem.used / total) * 100);
   pushCapped(h.memCompPct, (f.mem.compressed / total) * 100);
   pushCapped(h.gpuUtil, f.gpu.util);
+  pushCapped(h.temp, f.heat && f.heat.ok ? tempPct(f.heat.hottest) : 0);
 }
+
+// Temperatures are drawn on a 20–110 °C scale: room temperature at the bottom, the point where
+// chips like this start slowing themselves down near the top.
+const T_MIN = 20, T_MAX = 110;
+function tempPct(c) { return c > 0 ? ((c - T_MIN) / (T_MAX - T_MIN)) * 100 : 0; }
 
 const graphs = {};
 document.querySelectorAll('canvas.graph').forEach((c) => { graphs[c.dataset.graph] = { canvas: c, ctx: c.getContext('2d') }; });
@@ -202,6 +209,7 @@ function drawAll() {
     { data: h.memCompPct, color: COLORS.mem, fillAlpha: 0.3, line: false },
   ]);
   drawGraph('gpu', [{ data: h.gpuUtil, color: COLORS.gpu }]);
+  drawGraph('heat', [{ data: h.temp, color: COLORS.heat, fillAlpha: 0.18 }]);
 }
 
 // ---------- cores ----------
@@ -263,7 +271,57 @@ function updateTotals(f) {
   setLine($('#gpu-line'), g.ok
     ? `<span title="GPU memory in use. macOS reports it only as a total, not per process."><em>Memory</em>${fmtBytes(g.memUsed)}</span>`
     : '');
+  updateHeat(f);
   $('#clock').textContent = new Date(f.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+// ---------- heat ----------
+
+// What is doing the work right now, smoothed over about ten seconds so it doesn't flicker.
+const load = new Map();
+function mainLoad() {
+  const m = state.model;
+  if (!m) return [];
+  const seen = new Set();
+  for (const g of m.groups) {
+    seen.add(g.id);
+    const prev = load.get(g.id) || { cpu: g.cpu, gpu: g.gpu };
+    load.set(g.id, { cpu: prev.cpu * 0.9 + Math.max(0, g.cpu) * 0.1, gpu: prev.gpu * 0.9 + g.gpu * 0.1, g });
+  }
+  for (const k of load.keys()) if (!seen.has(k)) load.delete(k);
+  const all = [...load.values()];
+  const byGpu = all.filter((x) => x.gpu >= 20).sort((a, b) => b.gpu - a.gpu).slice(0, 1);
+  const byCpu = all.filter((x) => x.cpu >= 50 && !byGpu.includes(x)).sort((a, b) => b.cpu - a.cpu).slice(0, 2);
+  // Name the process itself when one member does most of a group's work ("llama serve", not "npm run dev").
+  const label = (x, key) => {
+    const top = x.g.members.reduce((a, b) => (b[key] > a[key] ? b : a), x.g.members[0]);
+    return x.g.members.length > 1 && top[key] >= 0.7 * x.g[key] ? top.name : [x.g.prefix, x.g.title].filter(Boolean).join(' ');
+  };
+  return [...byGpu.map((x) => label(x, 'gpu')), ...byCpu.map((x) => label(x, 'cpu'))];
+}
+
+function updateHeat(f) {
+  const h = f.heat;
+  if (!h || !h.ok) {
+    setGauge('heat', 0, null, 'Temperature sensors are not readable', '--');
+    setLine($('#heat-line'), '<span>No temperature reading</span>');
+    return;
+  }
+  const t = h.hottest;
+  let verdict, cls;
+  if (h.state >= 2) { verdict = 'Hot, slowing down to cool'; cls = 'crit'; }
+  else if (h.state === 1) { verdict = 'Warm, cooling harder'; cls = 'warn'; }
+  else if (t >= 95) { verdict = 'Hot, within limits'; cls = 'warn'; }
+  else { verdict = 'Normal'; cls = 'ok'; }
+  const stateName = ['nominal (no slowdown)', 'fair (cooling harder)', 'serious (slowing down)', 'critical'][h.state] || h.state;
+  setGauge('heat', tempPct(t), cls === 'ok' ? null : cls,
+    `Hottest of ${h.sensors} chip sensors ${t.toFixed(0)} °C, average ${h.average.toFixed(0)} °C` +
+    (h.gpuWatts >= 0 ? `. GPU drawing ${h.gpuWatts.toFixed(1)} W.` : '.'), t.toFixed(0));
+  const who = mainLoad();
+  setLine($('#heat-line'),
+    `<span class="${cls}" title="macOS thermal state: ${esc(stateName)}">${verdict}</span>` +
+    (who.length ? `<span title="Busiest on the GPU and CPU over the last few seconds"><em>Load</em>${esc(who.join(', '))}</span>` : '') +
+    (h.gpuWatts >= 0 ? `<span title="Power the GPU is drawing"><em>GPU</em>${h.gpuWatts.toFixed(0)} W</span>` : ''));
 }
 
 // ---------- process model ----------
@@ -569,5 +627,6 @@ window.addEventListener('keydown', (e) => {
 buildGauge($('[data-gauge="cpu"]'), 'cpu', 'CPU');
 buildGauge($('[data-gauge="mem"]'), 'mem', 'Memory');
 buildGauge($('[data-gauge="gpu"]'), 'gpu', 'GPU');
+buildGauge($('[data-gauge="heat"]'), 'heat', 'Chip');
 connect();
 window.addEventListener('resize', drawAll);

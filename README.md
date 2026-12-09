@@ -1,7 +1,8 @@
 # jarvis-monitor
 
-A live system monitor for this Mac (Mac mini, Apple M5 Pro): CPU, memory and GPU as gauges and
-five-minute graphs, the activity of every core, and a list of what is using each of them. Processes
+A live system monitor for this Mac (Mac mini, Apple M5 Pro): CPU, memory, GPU and chip
+temperature as gauges and five-minute graphs, the activity of every core, and a list of what is
+using each of them. Processes
 are rolled up by what started them (a Claude Code session, Docker, an app, a dev server) and each
 group opens to show its members. Every list sorts by CPU, memory or GPU.
 
@@ -51,6 +52,9 @@ Nothing needs admin rights, and nothing spawns `ioreg` or `powermetrics`.
 | CPU and memory per process (yours) | `proc_pid_rusage`: CPU time and `ri_phys_footprint`, the number Activity Monitor calls Memory |
 | CPU per process (other users, e.g. root) | `/bin/ps` every 2 seconds (it is setuid root, so it may read them) |
 | Names, command lines, folders | `sysctl KERN_PROCARGS2`, `proc_pidpath`, `PROC_PIDVNODEPATHINFO` |
+| Chip temperature | the hottest of the `PMU tdie*` / `PMU tdev*` HID temperature sensors (private IOKit calls, no admin rights) |
+| GPU power (watts) | the `GPU Energy` counter in IOReport's "Energy Model" group (private `libIOReport`) |
+| Warm / slowing down | `ProcessInfo.thermalState`: macOS's own verdict on whether it has started slowing the chip to cool it |
 
 Per-process CPU uses Activity Monitor's convention: 100% is one full core, so this 18-core Mac
 tops out at 1800%. The CPU gauge is the share of the whole chip.
@@ -67,6 +71,17 @@ core, against 78% for the first version.
 Measured cost of the collector on this Mac: 0.05% of one core with no page open; about 1% of one core with a page
 open (0.5% the collector, 0.5% the `ps` helper); about 14 MB of memory. Its own row in the list
 counts the `ps` helper too.
+
+## The warmth panel
+
+The gauge shows the hottest chip sensor on a 20–110 °C scale. The verdict comes first from macOS's
+thermal state: "Warm, cooling harder" (fair) and "Hot, slowing down to cool" (serious or
+critical). While macOS reports no slowdown, it says "Normal", or "Hot, within limits" from 95 °C.
+70–90 °C under sustained load is ordinary for this chip. "Load" names what is busiest on the GPU
+(20% or more) and the CPU (half a core or more) over the last ten seconds, naming the process
+itself when one process does most of a group's work.
+
+Not included: CPU power in watts (no readable counter found on this chip yet) and fan speed.
 
 ## How processes are grouped
 
@@ -104,12 +119,15 @@ The rules live in `assignGroups` in `Sources/Processes.swift`.
 - A process that starts between two samples shows 0% CPU for its first second.
 - GPU utilisation is the driver's own figure; on Apple Silicon the GPU and CPU share memory, so
   "GPU memory in use" is part of the memory used above it (mostly under wired).
+- The temperature sensors and the GPU energy counter are private macOS interfaces. If an update
+  removes them, the panel says so and everything else keeps working.
 - `responsibility_get_pid_responsible_for_pid` is a private libSystem call. If a future macOS
   removes it, grouping still works but XPC services fall into macOS services.
 
 ## Files
 
-- `Sources/` the collector: `SystemStats.swift` (machine totals, GPU, core map),
+- `Sources/` the collector: `SystemStats.swift` (machine totals, GPU, core map), `Heat.swift`
+  (temperatures, GPU watts, thermal state),
   `Processes.swift` (process table, `ps` helper, grouping), `Collector.swift` (sampling loop,
   history, JSON), `Server.swift` (HTTP and server-sent events), `main.swift`.
 - `web/` the page: `index.html`, `style.css`, `app.js`, icon and manifest. No build step, no dependencies.
